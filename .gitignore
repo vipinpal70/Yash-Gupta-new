@@ -1,0 +1,11 @@
+node_modules
+.next
+out
+.env
+.env.local
+*.tsbuildinfo
+next-env.d.ts
+.dev-admin.txt
+
+# support attachments (server disk, never public)
+storage/

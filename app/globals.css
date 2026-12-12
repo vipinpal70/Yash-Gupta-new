@@ -1,0 +1,324 @@
+@import "tailwindcss";
+
+/* Yash Gupta. One light theme: white, ink, royal blue (with gold for the Gold indicator); deep navy for dark bands. */
+@theme {
+  --color-ink: #0b1220;
+  --color-body: #3a4356;
+  --color-muted: #6b7385;
+  --color-line: #e5e8ee;
+  --color-soft: #f5f6f9;
+  --color-accent: #2563eb;
+  --color-accent-ink: #1d4ed8;
+  --color-accent-soft: #eaf1ff;
+  --color-sky: #38bdf8;
+  --color-gold: #c9a227;
+  --color-gold-soft: #fbf5e1;
+  --color-navy: #0b1220;
+  --color-navy-2: #141d2e;
+  --color-gain: #0b8454;
+  --color-gain-soft: #e2f5eb;
+  --color-loss: #cc3129;
+  --color-loss-soft: #fdeceb;
+  --color-warn: #93600f;
+  --color-warn-soft: #fdf2dc;
+  --color-info: #1d4ed8;
+  --color-info-soft: #e8efff;
+
+  --font-display: var(--font-bricolage), "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, Consolas, monospace;
+}
+
+:root { color-scheme: light; }
+html { scroll-behavior: smooth; scroll-padding-top: 6rem; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  background: #ffffff;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3 { text-wrap: balance; }
+
+.gutter { padding-left: max(1.25rem, env(safe-area-inset-left, 0px)); padding-right: max(1.25rem, env(safe-area-inset-right, 0px)); }
+@media (min-width: 1024px) { .gutter { padding-left: max(2.5rem, env(safe-area-inset-left, 0px)); padding-right: max(2.5rem, env(safe-area-inset-right, 0px)); } }
+@media (min-width: 1440px) { .gutter { padding-left: max(3.5rem, env(safe-area-inset-left, 0px)); padding-right: max(3.5rem, env(safe-area-inset-right, 0px)); } }
+
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; border-radius: 6px; }
+
+@layer base {
+  button:not(:disabled), [role="button"], [role="switch"]:not(:disabled), [role="tab"], a[href], summary, select, label:has(input:not(:disabled)), input[type="checkbox"], input[type="radio"] { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+}
+
+/* Hide the spinner on number inputs. */
+input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
+input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* White dots for dark panels (the light-background version is .dot-texture). */
+.dot-texture-light {
+  background-image: radial-gradient(rgba(255,255,255,.16) 1px, transparent 1.4px);
+  background-size: 18px 18px;
+}
+.dot-texture {
+  background-image: radial-gradient(rgba(11,18,32,.12) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+/* Slim scrollbars everywhere. */
+* { scrollbar-width: thin; scrollbar-color: rgba(20, 29, 34, 0.28) transparent; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(20, 29, 34, 0.28); border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(20, 29, 34, 0.5); }
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Hero: the glow disc turns slowly; the dashed orbit turns the other way. */
+@keyframes spin-slow { to { transform: rotate(360deg); } }
+.glow-disc-spin { animation: spin-slow 70s linear infinite; }
+.orbit-spin { animation: spin-slow 48s linear infinite reverse; }
+@media (prefers-reduced-motion: reduce) { .glow-disc-spin, .orbit-spin { animation: none; } }
+
+/* Buttons: the same blue gradient as the "Bitcoin & Gold." highlight, on every button of the website.
+   btn-grad            filled (white text)
+   btn-grad-outline    white fill with a gradient border
+   btn-grad-outline-dark  same on dark bands (navy fill) */
+.btn-grad {
+  background-image: linear-gradient(100deg, #1d4ed8 0%, #2563eb 45%, #38bdf8 100%);
+  background-size: 170% 100%;
+  background-position: 0% 50%;
+  color: #fff;
+  box-shadow: 0 10px 24px -14px rgba(37, 99, 235, 0.75);
+  transition: background-position 0.45s ease, box-shadow 0.3s ease, transform 0.2s ease;
+}
+.btn-grad:hover { background-position: 100% 50%; box-shadow: 0 14px 30px -14px rgba(37, 99, 235, 0.85); }
+.btn-grad:active { transform: translateY(1px); }
+.btn-grad:disabled, .btn-grad[aria-disabled="true"] { box-shadow: none; }
+.btn-grad-outline, .btn-grad-outline-dark {
+  border: 1.5px solid transparent;
+  background: linear-gradient(#fff, #fff) padding-box, linear-gradient(100deg, #1d4ed8 0%, #2563eb 45%, #38bdf8 100%) border-box;
+  transition: background 0.3s ease, color 0.3s ease;
+}
+.btn-grad-outline:hover { background: linear-gradient(#eff5ff, #eff5ff) padding-box, linear-gradient(100deg, #1d4ed8 0%, #2563eb 45%, #38bdf8 100%) border-box; color: #1d4ed8; }
+.btn-grad-outline-dark { background: linear-gradient(#0b1220, #0b1220) padding-box, linear-gradient(100deg, #1d4ed8 0%, #2563eb 45%, #38bdf8 100%) border-box; }
+.btn-grad-outline-dark:hover { background: linear-gradient(#13203a, #13203a) padding-box, linear-gradient(100deg, #1d4ed8 0%, #2563eb 45%, #38bdf8 100%) border-box; }
+
+/* Blue gradient text for highlighted words. */
+.text-gradient-blue { background: linear-gradient(100deg, #1d4ed8 0%, #2563eb 45%, #38bdf8 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+
+
+/* Spaceship: values wrapped in <Private> show as dots until the eye toggle sets data-show-private on <html>. */
+.pv-real { display: none; }
+html[data-show-private="1"] .pv-real { display: revert; }
+html[data-show-private="1"] .pv-dots { display: none; }
+
+/* ======================================================================================
+   Spaceship (/spaceship): dark, compact admin, same look as the DWP Spaceship.
+   Scoped with html:has(.spaceship-theme) so it also reaches dialogs portalled into <body>,
+   and never touches the public website.
+   The site's colour tokens are re-pointed to the dark palette, and type, spacing and radius
+   scales are tightened, so every admin page (and every Tailwind class on it) follows.
+   ====================================================================================== */
+html:has(.spaceship-theme) {
+  color-scheme: dark;
+  --sp-bg: #0a0a0a;
+  --sp-surface: #121212;
+  --sp-raised: #18181b;
+  --sp-hover: #1f1f23;
+  --sp-border: #27272a;
+  --sp-text: #f4f4f5;
+  --sp-muted: #a1a1aa;
+  --sp-primary: #f97316;
+  --sp-primary-hover: #ea580c;
+  --sp-sidebar: #000000;
+
+  --color-ink: var(--sp-text);
+  --color-body: #d4d4d8;
+  --color-muted: var(--sp-muted);
+  --color-line: var(--sp-border);
+  --color-soft: var(--sp-raised);
+  --color-navy: #000000;
+  --color-navy-2: #0f0f10;
+  --color-accent: var(--sp-primary);
+  --color-accent-ink: #fb923c;
+  --color-accent-soft: rgb(249 115 22 / 0.14);
+  --color-gold: #e0b84a;
+  --color-gold-soft: rgb(201 162 39 / 0.14);
+  --color-gain: #34d399;
+  --color-gain-soft: rgb(16 185 129 / 0.14);
+  --color-loss: #f87171;
+  --color-loss-soft: rgb(239 68 68 / 0.14);
+  --color-warn: #fbbf24;
+  --color-warn-soft: rgb(245 158 11 / 0.14);
+  --color-info: #60a5fa;
+  --color-info-soft: rgb(59 130 246 / 0.14);
+
+  /* Compact scales */
+  --font-display: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --spacing: 0.22rem;
+  --text-xs: 11px;
+  --text-sm: 13px;
+  --text-base: 13px;
+  --text-lg: 14px;
+  --text-xl: 15px;
+  --text-2xl: 16px;
+  --text-3xl: 20px;
+  --text-4xl: 20px;
+  --text-5xl: 22px;
+  --text-6xl: 24px;
+  --radius-xl: 6px;
+  --radius-2xl: 8px;
+  --radius-3xl: 8px;
+
+  background: var(--sp-bg);
+  scrollbar-color: #3f3f46 transparent;
+}
+html:has(.spaceship-theme) body { background: var(--sp-bg); color: var(--sp-text); font-size: 13px; }
+html:has(.spaceship-theme) ::selection { background: rgb(249 115 22 / 0.35); }
+html:has(.spaceship-theme) ::-webkit-scrollbar-thumb { background: #3f3f46; }
+html:has(.spaceship-theme) :focus-visible { outline-color: var(--sp-primary); }
+
+/* Light surfaces become dark surfaces; "dark" buttons become the orange primary. */
+html:has(.spaceship-theme) .bg-white { background-color: var(--sp-surface); }
+html:has(.spaceship-theme) :is(.bg-white\/90, .bg-white\/80, .bg-white\/85) { background-color: rgb(18 18 18 / 0.92); }
+html:has(.spaceship-theme) :is(.hover\:bg-white, .hover\:bg-soft):hover { background-color: var(--sp-hover); }
+html:has(.spaceship-theme) .bg-ink { background-color: var(--sp-primary); color: #fff; }
+html:has(.spaceship-theme) :is(.hover\:bg-\[\#1f2a3d\], .hover\:bg-accent-ink):hover { background-color: var(--sp-primary-hover); }
+html:has(.spaceship-theme) .bg-ink\/40 { background-color: rgb(0 0 0 / 0.6); }
+html:has(.spaceship-theme) .text-white { color: #fff; }
+html:has(.spaceship-theme) .hover\:border-ink:hover { border-color: #52525b; }
+html:has(.spaceship-theme) :is(button, a).rounded-full { border-radius: 6px; }
+html:has(.spaceship-theme) :is(input, select, textarea) { color-scheme: dark; }
+html:has(.spaceship-theme) select option { background: var(--sp-surface); color: var(--sp-text); }
+html:has(.spaceship-theme) [class*="shadow-["] { box-shadow: 0 16px 40px -24px rgb(0 0 0 / 0.8); }
+/* Website gradient buttons inside Spaceship fall back to the admin's own colours. */
+html:has(.spaceship-theme) .btn-grad { background: var(--sp-primary); box-shadow: none; }
+html:has(.spaceship-theme) .btn-grad:hover { background: var(--sp-primary-hover); }
+html:has(.spaceship-theme) :is(.btn-grad-outline, .btn-grad-outline-dark) { border: 1px solid var(--sp-border); background: transparent; color: var(--sp-text); }
+
+/* Controls sized with the old 40/44px heights become the compact 32px. */
+html:has(.spaceship-theme) :is(input, select, button, a).h-10,
+html:has(.spaceship-theme) :is(input, select, button, a).h-11,
+html:has(.spaceship-theme) :is(input, select, button, a).h-9 { height: 2rem; }
+html:has(.spaceship-theme) :is(input, select, textarea).h-auto { height: auto; }
+
+/* ---------------------------------------------------------------- mentorship flip cards (DWP style, blue) */
+.mentor-card {
+  --m-title: var(--color-ink);
+  --m-body: var(--color-muted);
+  --m-check: var(--color-body);
+  --m-rule: rgba(15, 23, 42, 0.08);
+  --m-border: var(--color-line);
+  --m-icon-bg: var(--color-accent-soft);
+  --m-icon-fg: var(--color-accent);
+  --m-pill-bg: var(--color-soft);
+  --m-pill-fg: var(--color-muted);
+  --m-wash: 0;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid var(--m-border);
+  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.4s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.mentor-card::before { content: ""; position: absolute; inset: 0; z-index: -2; background: #fff; }
+.mentor-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(64% 58% at 100% 0%, rgba(37, 99, 235, 0.55), transparent 62%), linear-gradient(158deg, #131c2e 0%, #0a0f1c 66%);
+  opacity: var(--m-wash);
+  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.mentor-card:hover,
+.mentor-card[data-dark="true"] {
+  --m-wash: 1;
+  --m-title: #fff;
+  --m-body: rgba(255, 255, 255, 0.66);
+  --m-check: rgba(255, 255, 255, 0.84);
+  --m-rule: rgba(255, 255, 255, 0.1);
+  --m-border: rgba(255, 255, 255, 0.08);
+  --m-icon-bg: rgba(59, 130, 246, 0.2);
+  --m-icon-fg: #7cb2ff;
+  --m-pill-bg: rgba(255, 255, 255, 0.08);
+  --m-pill-fg: rgba(255, 255, 255, 0.75);
+}
+.mentor-card:hover { transform: translateY(-5px); box-shadow: 0 36px 78px -38px rgba(37, 99, 235, 0.6); }
+.mentor-card[data-dark="true"] { box-shadow: 0 36px 78px -42px rgba(37, 99, 235, 0.55); }
+.mentor-card :is(.m-title, .m-body, .m-check, .m-rule, .m-icon, .m-pill) {
+  transition: color 0.4s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.4s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.mentor-card .m-title { color: var(--m-title); }
+.mentor-card .m-body { color: var(--m-body); }
+.mentor-card .m-check { color: var(--m-check); border-top: 1px solid var(--m-rule); }
+.mentor-card .m-check:first-child { border-top: 0; }
+.mentor-card .m-check svg { color: var(--m-icon-fg); transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), color 0.4s; }
+.mentor-card .m-check:hover svg { transform: scale(1.14); }
+.mentor-card .m-rule { border-top: 1px solid var(--m-rule); }
+.mentor-card .m-icon { background: var(--m-icon-bg); color: var(--m-icon-fg); }
+.mentor-card .m-pill { background: var(--m-pill-bg); color: var(--m-pill-fg); }
+/* Points underline from the left on hover (DWP check list). */
+.mentor-card .m-point { position: relative; }
+.mentor-card .m-point::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 1px;
+  background: var(--m-icon-fg);
+  transform: scaleX(0);
+  transform-origin: 100% 50%;
+  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.mentor-card .m-check:hover .m-point::after { transform: scaleX(1); transform-origin: 0 50%; }
+
+/* ---------------------------------------------------------------- member login (DWP LotBook style) */
+.login-panel {
+  background:
+    radial-gradient(120% 70% at 20% 115%, rgba(37, 99, 235, 0.95) 0%, rgba(37, 99, 235, 0.45) 32%, transparent 64%),
+    radial-gradient(70% 45% at 95% 100%, rgba(56, 189, 248, 0.35) 0%, transparent 60%),
+    linear-gradient(180deg, #0a0f1c 0%, #0b1324 55%, #0d1a36 100%);
+}
+.login-side {
+  background: radial-gradient(60% 40% at 100% 0%, rgba(37, 99, 235, 0.06), transparent 70%), #fbfcfe;
+}
+
+/* ---------------------------------------------------------------- Spaceship stat cards (DWP dashboard) */
+.ss-stat {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #27272a;
+  border-radius: 6px 22px 6px 22px;
+  background-color: #121212;
+  transition: transform 0.25s ease;
+}
+.ss-stat::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  border: 1px solid var(--card-color);
+  box-shadow: inset 0 0 18px color-mix(in srgb, var(--card-color) 55%, transparent), 0 0 10px color-mix(in srgb, var(--card-color) 60%, transparent);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+}
+.ss-stat:hover::after { opacity: 1; }
+.ss-stat:hover { transform: translateY(-1px); }
+.ss-stat .ss-stat-label { opacity: 0.7; transition: opacity 0.3s ease; }
+.ss-stat:hover .ss-stat-label { opacity: 1; }
+.ss-stat-icon { background-color: rgba(250, 250, 250, 0.05); border: 1px solid #27272a; transition: border-color 0.3s ease; }
+.ss-stat:hover .ss-stat-icon { border-color: transparent; }
+
+/* ---------------------------------------------------------------- gentle floating cards (exclusive videos visual) */
+@keyframes yg-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+.yg-float { animation: yg-float 6s ease-in-out infinite; }
+.yg-float-slow { animation: yg-float 8s ease-in-out -2s infinite; }
+@media (prefers-reduced-motion: reduce) { .yg-float, .yg-float-slow { animation: none; } }
+
+/* Film grain (SVG noise) for dark cards: put on an absolutely positioned layer with mix-blend-overlay. */
+.grain { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); background-size: 160px 160px; }

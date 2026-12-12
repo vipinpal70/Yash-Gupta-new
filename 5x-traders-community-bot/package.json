@@ -1,0 +1,22 @@
+{
+  "name": "5x-traders-community-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "5x Traders community bot: verifies broker clients and lets them into the private Discord server and Telegram group (shares the website database).",
+  "type": "module",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "migrate": "node src/index.js --migrate",
+    "check": "node src/index.js --dry"
+  },
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "grammy": "^1.48.0",
+    "mysql2": "^3.24.6"
+  }
+}

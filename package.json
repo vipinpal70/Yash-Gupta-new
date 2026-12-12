@@ -1,0 +1,42 @@
+{
+  "name": "yash-gupta-website",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "db:migrate": "node scripts/migrate.mjs",
+    "db:import-legacy": "node scripts/import-legacy.mjs",
+    "cashback:worker": "node scripts/cashback-worker.mjs"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "dotenv": "^17.4.2",
+    "framer-motion": "^13.4.2",
+    "iconv-lite": "^0.7.3",
+    "jose": "^6.2.12",
+    "lucide-react": "^1.37.0",
+    "mysql2": "^3.24.3",
+    "next": "16.4.6",
+    "openai": "^4.104.0",
+    "qrcode": "^1.5.4",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "recharts": "3.10.1",
+    "server-only": "^0.0.1",
+    "three": "0.158.0",
+    "undici": "^7.30.2"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.3",
+    "@types/node": "^20",
+    "@types/qrcode": "^1.5.5",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@types/three": "0.158.3",
+    "tailwindcss": "^4.3.3",
+    "typescript": "5.9.3"
+  }
+}
