@@ -141,7 +141,7 @@ A self-hosted support system with no outside ticket service.
 
 ### Mentorship programs
 
-The `/mentorship` page shows four formats (Marathon, Circle, Villa, 1-on-1 online or offline). All of its text is in `lib/programs.ts`. Set a program's `href` to send its button to a booking or enquiry link; while it is empty, the button opens a support ticket with the subject "Mentorship".
+The `/mentorship` page shows four formats (Marathon, Circle, Villa, 1-on-1 online or offline). All of its text is in `lib/programs.ts`. Set a program's `href` to send its button to a booking or enquiry link; while it is empty, the button opens a support ticket with the subject "Mentorship". `comingSoon: true` disables the button.
 
 ### Partners
 

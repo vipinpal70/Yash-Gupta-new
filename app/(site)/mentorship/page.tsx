@@ -24,7 +24,7 @@ function ProgramCard({ program, icon: Icon, featured }: { program: Program; icon
       <h3 className="m-title mt-8 font-display text-3xl font-bold leading-none tracking-[-0.035em]">{program.title}</h3>
       <p className="m-body mt-4 max-w-[46ch] leading-relaxed">{program.description}</p>
       <div className="mt-auto pt-8">
-        <ProgramCta label={program.cta} href={program.href} />
+        <ProgramCta label={program.cta} href={program.href} comingSoon={program.comingSoon} />
       </div>
     </article>
   );

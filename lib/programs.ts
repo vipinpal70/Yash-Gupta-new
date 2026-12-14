@@ -2,12 +2,13 @@
  * Mentorship programs: every word on /mentorship comes from here.
  * `href` is the booking or enquiry link of a program. While it's empty, the button opens a support
  * ticket with the "Mentorship" subject instead, so no button is ever a dead link.
+ * `comingSoon: true` disables the button; remove it when the program opens.
  *
  * TODO(copy): the titles of the formats are final; the descriptions, tags and button texts are drafts
  * to replace with the approved copy, and the links are still missing.
  */
 
-export type Program = { title: string; tag: string; description: string; cta: string; href: string };
+export type Program = { title: string; tag: string; description: string; cta: string; href: string; comingSoon?: boolean };
 export type OneOnOneProgram = Omit<Program, "description"> & { online: string; offline: string };
 
 export const mentorship = {
@@ -24,8 +25,9 @@ export const mentorship = {
     title: "Traders Circle",
     tag: "Coming Soon",
     description: "Learn alongside other traders. We work through Bitcoin and Gold charts together and talk through the reasoning behind each decision.",
-    cta: "Visit Circle",
+    cta: "Coming soon",
     href: "",
+    comingSoon: true,
   } as Program,
   villa: {
     title: "Traders Villa",

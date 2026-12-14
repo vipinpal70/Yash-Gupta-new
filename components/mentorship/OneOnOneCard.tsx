@@ -47,7 +47,7 @@ export default function OneOnOneCard({ program }: { program: OneOnOneProgram }) 
         ))}
       </div>
       <div className="mt-auto pt-8">
-        <ProgramCta label={program.cta} href={program.href} />
+        <ProgramCta label={program.cta} href={program.href} comingSoon={program.comingSoon} />
       </div>
     </article>
   );
