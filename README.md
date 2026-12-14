@@ -242,6 +242,10 @@ Then in Spaceship:
 
 ### Updates
 
+For the `yash-gupta-new` website (port 4002), run `./deploy.sh` in its folder: it pulls, installs, builds, restarts pm2, checks the site answers and reloads nginx. It doesn't restart the bot or the cashback worker.
+
+For the setup above, by hand:
+
 ```bash
 cd /www/wwwroot/under-partnex/yash
 git pull                                   # or fetch a git bundle if the server can't reach GitHub
