@@ -6,10 +6,8 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: [],
   // The dev-tools badge sits bottom-left so it doesn't cover the support button (dev only).
   devIndicators: { position: "bottom-left" },
-  // Mentorship lives on Swing Trading Lab now; old links to /mentorship (and /mentorship#…) go there.
   async redirects() {
     return [
-      { source: "/mentorship", destination: "https://swingtradinglab.com/", permanent: false },
       { source: "/about", destination: "/", permanent: false }, // the About page was removed
     ];
   },

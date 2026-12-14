@@ -34,7 +34,7 @@ export async function liveFacts() {
     `Today (UTC): ${new Date().toISOString().slice(0, 10)}`,
     "Partners (name, type, partner code):",
     ...partners.map((p) => `- ${p.name}, ${p.kind === "prop" ? "prop firm" : "broker"}, ${p.code ? `code ${p.code}` : "no code needed"}${p.description ? `. ${p.description}` : ""}`),
-    `Mentorship: Yash's mentorship programs are on Swing Trading Lab: ${MENTORSHIP_URL}`,
+    `Mentorship: Yash's mentorship formats (Marathon, Circle, Villa, 1-on-1 online or offline) are on this website's Mentorship page: ${MENTORSHIP_URL}`,
     // Never the cashback rate or the commission ladder: the rate isn't disclosed to members.
     `Cashback: ${cb.enabled ? "open for new members" : "closed to new members right now"}. Minimum payout: ${usd(cb.minWithdrawal)}. Payout methods: ${cb.methods.length ? cb.methods.map((m) => METHODS[m].label).join(", ") : "paused right now"}. INR shown at ₹${cb.inrRate} per USD.`,
   ];

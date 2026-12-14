@@ -26,7 +26,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
   const site = await getSiteSettings();
   const account = await headerAccount();
   const links: NavLinkItem[] = [
-    { href: MENTORSHIP_URL, label: "Mentorship", sub: "Learn from me at Swing Trading Lab" },
+    { href: MENTORSHIP_URL, label: "Mentorship", sub: "Marathon, Circle, Villa and 1-on-1" },
     { href: "/community", label: "Community", sub: "5X Traders on Discord and Telegram" },
     { href: "/#indicators", label: "Indicators", sub: "BTC and Gold MTF tools" },
     ...(site.videosEnabled ? [{ href: "/exclusive", label: "Exclusive videos", sub: "The mentorship series on Telegram" }] : []),

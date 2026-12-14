@@ -141,7 +141,7 @@ A self-hosted support system with no outside ticket service.
 
 ### Mentorship programs
 
-Fixed in code in `lib/programs.ts` (Offline, Online, 1-on-1). Edit that file to change titles, text, highlights or status. `coming_soon` shows a disabled "Coming soon"; any other status shows an **Ask the team** button that opens support.
+The `/mentorship` page shows four formats (Marathon, Circle, Villa, 1-on-1 online or offline). All of its text is in `lib/programs.ts`. Set a program's `href` to send its button to a booking or enquiry link; while it is empty, the button opens a support ticket with the subject "Mentorship".
 
 ### Partners
 
