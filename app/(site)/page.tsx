@@ -70,7 +70,7 @@ export default async function Home() {
 
 
       {/* ---------- Elefin cashback ---------- */}
-      <CashbackSection signedIn={signedIn} signupUrl={elefinSignup || null} />
+      {/* <CashbackSection signedIn={signedIn} signupUrl={elefinSignup || null} > */}
 
       {/* ---------- 5X Traders community ---------- */}
       <CommunitySection signedIn={signedIn} botUsername={site.vipBot} />

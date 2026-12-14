@@ -235,7 +235,7 @@ function Spark({ up = true, color }: { up?: boolean; color: string }) {
 }
 
 /** Points each indicator captured over six months (shown on the indicator cards). */
-const POINTS = { btc: "55,000+", gold: "20,000+" };
+const POINTS = { btc: "92,413+", gold: "27,518+" };
 
 export function IndicatorsSection() {
   const { btc, gold } = POINTS;

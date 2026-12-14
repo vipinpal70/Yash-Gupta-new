@@ -3,7 +3,7 @@
 One repository and one database for everything around Yash Gupta's trading business:
 
 | Piece | What it is | Runs as |
-|---|---|---|
+| --- | --- | --- |
 | **Website** | Public site (home, mentorship, community, exclusive videos, cashback, partners, about, legal pages), member login and **My account**, the support widget, all member APIs and the **video delivery bot** webhook | Next.js app (`next start`) |
 | **Spaceship** (`/spaceship`) | The admin panel for everything: people, incidents, activity, 5X Traders, exclusive videos, cashback, MTF indicators, support, website content, brokers, API keys, admins | Part of the website |
 | **5X Traders community bot** (`5x-traders-community-bot/`) | Telegram bot: verifies broker clients, hands out Discord and Telegram group join links, approves group join requests, syncs Discord members, confirms **Log in with Telegram** | Separate Node process (long polling) |
@@ -15,15 +15,15 @@ One repository and one database for everything around Yash Gupta's trading busin
 
 ## Contents
 
-1. [Requirements](#requirements)
-2. [Local setup](#local-setup)
-3. [Environment variables](#environment-variables)
-4. [First run and Spaceship settings](#first-run-and-spaceship-settings)
-5. [How the products work](#how-the-products-work)
-6. [Database](#database)
-7. [Scripts](#scripts)
-8. [Project layout](#project-layout)
-9. [Deploying to the VPS](#deploying-to-the-vps)
+ 1. [Requirements](#requirements)
+ 2. [Local setup](#local-setup)
+ 3. [Environment variables](#environment-variables)
+ 4. [First run and Spaceship settings](#first-run-and-spaceship-settings)
+ 5. [How the products work](#how-the-products-work)
+ 6. [Database](#database)
+ 7. [Scripts](#scripts)
+ 8. [Project layout](#project-layout)
+ 9. [Deploying to the VPS](#deploying-to-the-vps)
 10. [Troubleshooting](#troubleshooting)
 
 ---
@@ -69,7 +69,7 @@ Run `npm run build` only to check a production build or before deploying; during
 Put them in `.env.local` at the repository root. The bot and the worker read the same file (the bot can also have its own `.env`).
 
 | Variable | Required | What it is |
-|---|---|---|
+| --- | --- | --- |
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS` | yes | The shared database |
 | `SESSION_SECRET` | yes | 32+ random characters. Signs admin and member sessions and sign-in codes. Changing it signs everyone out. |
 | `DEV_EMAIL` | no | `npm run dev` only: every email (sign-in codes included) goes to this inbox instead of the real recipient. On the live site use **dev email mode** in Spaceship instead. |
@@ -88,7 +88,7 @@ Everything else (API keys, tokens, texts, rules) lives in the `settings` table a
 2. Fill in the settings:
 
 | Spaceship page | What to set |
-|---|---|
+| --- | --- |
 | Settings → **API keys** | Public website URL, Resend key and sender (sign-in codes), Telegram Gateway (phone codes), **dev email mode** (all emails go to one test inbox, live site included; an orange bar shows while it's on) |
 | Settings → **Brokers** | Elefin / XM API access, CoinSwitch partner login and referral codes, sign-up link per broker |
 | 5X Traders → **Settings** / **Setup & status** | Discord app and server, community bot token, private Telegram group, questionnaire, join requirements |
@@ -134,7 +134,7 @@ A self-hosted support system with no outside ticket service.
 
 - A floating blue **support button** sits on every site page. It can be dragged anywhere and snaps to the nearest side; the spot is remembered per browser. It opens a panel (full screen on phones) with **Home**, **Ask AI**, **My Tickets** and **Help**. Members must be logged in; logged-out visitors are sent to log in and come back with the panel open (`?support=1`). Any page can open it with `openSupport()` or `<SupportButton>` (`components/support/`).
 - **Tickets** are answered by the team only. Members pick a category, describe the issue and paste, drop or attach images. In **Spaceship → Support → Tickets** (nav badge = tickets waiting) each ticket opens in a modal: reply with text and pasted images, close or reopen. A member's reply reopens a closed ticket.
-- **Images** (PNG, JPEG, WebP, GIF, checked by their first bytes, 8 MB max, 6 per message) are saved on the server's disk under `storage/support` (never in `/public`) and served only to their owner and to admins. **Keep the `storage/` folder when deploying.**
+- **Images** (PNG, JPEG, WebP, GIF, checked by their first bytes, 8 MB max, 6 per message) are saved on the server's disk under `storage/support` (never in `/public`) and served only to their owner and to admins. **Keep the** `storage/` **folder when deploying.**
 - **Ask AI** is a separate chat. It uses the OpenAI SDK pointed at AIMLAPI (address, model and key in **Support → AI & settings**, or `AIMLAPI_KEY`). Each request sends the system prompt, live facts from the database (partners and codes, programs, cashback minimum and payout methods), the published FAQs and a short summary of the member's own account; attached images go to the model too. Every question and answer is saved and readable in **Support → AI chats**. When the AI ends a reply with `[HANDOFF]`, the widget offers **Raise a ticket with the team**, prefilled with the question. Limit: `support.ai_max_replies` questions per member per hour.
 - **System prompt:** the default is `support/system-prompt.txt` (in the repo, outside `/public`, never served). Edit it live in **AI & settings**; an edited prompt is stored in the database, and **Restore default** goes back to the file. **Test the connection** checks the key and model.
 - **FAQs:** **Support → FAQs** (Add FAQ, ⋯ Edit / Delete). Published FAQs show in the widget and are given to the AI.
@@ -152,7 +152,7 @@ Partner brokers and prop firms are edited in **Website → Partners**. Their "Op
 `lib/schema.mjs` declares every table. `migrate()` (run by `npm run db:migrate`, by the app on its first query and by the bot on start) creates missing tables, columns and indexes and inserts missing default settings. It never drops or changes existing columns, so the website, the bot and the worker can all run it safely.
 
 | Group | Tables |
-|---|---|
+| --- | --- |
 | Admin | `admins`, `admin_login_attempts`, `settings` |
 | People | `people` (one row per human across products), `broker_accounts`, `product_access` (`vip` = 5X Traders, `videos`), `verification_checks`, `eligibility_rules` |
 | Members | `member_sessions`, `telegram_logins`, `otp_codes` |
@@ -170,11 +170,11 @@ All times are stored in UTC.
 ## Scripts
 
 | Command | What it does |
-|---|---|
+| --- | --- |
 | `npm run dev` | Development server |
 | `npm run build` / `npm start` | Production build / server (`npm start -- -p 3050` for another port) |
 | `npm run db:migrate` | Create or update the tables |
-| `npm run db:import-legacy` | Migrates the two older apps (`../tg-discord-automation`, `../exclusive-video`) into the shared database. Preview by default; `-- --apply` writes, `--only=vip\|videos`, `--vip-env=` / `--videos-env=` for other env file paths, `--verbose` lists every step. Safe to re-run: nothing is duplicated and settings already set are kept |
+| `npm run db:import-legacy` | Migrates the two older apps (`../tg-discord-automation`, `../exclusive-video`) into the shared database. Preview by default; `-- --apply` writes, \`--only=vip |
 | `npm run cashback:worker` | Cashback worker (`--once`, `--dry --email=…`) |
 | `cd 5x-traders-community-bot && npm start` | Community bot (`npm run check` = dry run) |
 
@@ -215,7 +215,7 @@ docs/                        Notes on the bot rewrite
 Production runs on the VPS in `/www/wwwroot/under-partnex/yash` with three pm2 processes. The domain (`yash.partnex.in`) is proxied by nginx / aaPanel to port 3050.
 
 | pm2 name | Command |
-|---|---|
+| --- | --- |
 | `yash-gupta-site` | `npm start -- -p 3050` |
 | `yash-5x-traders-bot` | `npm start` in `5x-traders-community-bot/` |
 | `yash-cashback-worker` | `npm run cashback:worker` |
