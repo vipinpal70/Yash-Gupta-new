@@ -4,7 +4,7 @@
  *   GET /clients/lookup?email=…   one client by email (404 / success:false = not under our partner link)
  */
 
-import { brokerFetch } from '../../../lib/brokerFetch.mjs';
+import { brokerFetchIPv4 } from '../../../lib/brokerFetch.mjs';
 
 export class ElefinError extends Error {}
 
@@ -24,7 +24,7 @@ async function get(s, path, timeoutMs = 30_000) {
   for (let attempt = 1; ; attempt++) {
     let res;
     try {
-      res = await brokerFetch(`${base}${path}`, {
+      res = await brokerFetchIPv4(`${base}${path}`, {
         headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
         signal: AbortSignal.timeout(timeoutMs),
       });

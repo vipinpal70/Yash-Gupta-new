@@ -1,5 +1,5 @@
 import "server-only";
-import { brokerFetch } from "../brokerFetch.mjs";
+import { brokerFetchIPv4 } from "../brokerFetch.mjs";
 import { getSettings, type Settings } from "../settings";
 
 /*
@@ -52,7 +52,7 @@ async function get(s: Settings, path: string, timeoutMs = 30_000) {
   for (let attempt = 1; ; attempt++) {
     let res: Response;
     try {
-      res = await brokerFetch(`${base}${path}`, {
+      res = await brokerFetchIPv4(`${base}${path}`, {
         headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
         cache: "no-store",
         signal: AbortSignal.timeout(timeoutMs),
