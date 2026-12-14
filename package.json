@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
+    "start": "next start -p 3006",
     "lint": "eslint",
     "db:migrate": "node scripts/migrate.mjs",
     "db:import-legacy": "node scripts/import-legacy.mjs",
