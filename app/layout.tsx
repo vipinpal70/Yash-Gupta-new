@@ -18,7 +18,8 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, them
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${bricolage.variable} ${geist.variable} ${geistMono.variable}`}>
-      <body>{children}</body>
+      {/* Extensions such as Grammarly add attributes to <body> before React loads; this ignores them on this tag only. */}
+      <body suppressHydrationWarning>{children}</body>
     </html>
   );
 }

@@ -11,9 +11,10 @@ export const metadata = {
   description: "Learn Yash Gupta’s multi-timeframe system for Bitcoin and Gold: Marathon, Circle, Villa and 1-on-1 mentorship.",
 };
 
-function ProgramCard({ program, icon: Icon }: { program: Program; icon: LucideIcon }) {
+/** `featured` keeps the navy look the other cards only get on hover. */
+function ProgramCard({ program, icon: Icon, featured }: { program: Program; icon: LucideIcon; featured?: boolean }) {
   return (
-    <article className="mentor-card flex h-full flex-col rounded-[22px] p-6 sm:p-8">
+    <article data-dark={featured} className="mentor-card flex h-full flex-col rounded-[22px] p-6 sm:p-8">
       <div className="flex items-start justify-between gap-3">
         <span className="m-icon grid size-11 shrink-0 place-items-center rounded-xl">
           <Icon className="size-5" strokeWidth={1.7} aria-hidden />
@@ -24,27 +25,6 @@ function ProgramCard({ program, icon: Icon }: { program: Program; icon: LucideIc
       <p className="m-body mt-4 max-w-[46ch] leading-relaxed">{program.description}</p>
       <div className="mt-auto pt-8">
         <ProgramCta label={program.cta} href={program.href} />
-      </div>
-    </article>
-  );
-}
-
-/** The highlighted program: navy, with the blue corner glow the site uses for its featured products. */
-function FeaturedProgram({ program, icon: Icon }: { program: Program; icon: LucideIcon }) {
-  return (
-    <article className="relative flex h-full flex-col overflow-hidden rounded-[22px] bg-navy p-6 text-white shadow-[0_40px_90px_-45px_rgba(37,99,235,0.85)] sm:p-8 lg:p-10">
-      <span aria-hidden className="dot-texture-light pointer-events-none absolute inset-0 [mask-image:linear-gradient(to_bottom_left,black,transparent_60%)]" />
-      <span aria-hidden className="pointer-events-none absolute -right-32 -top-40 size-[34rem] rounded-full bg-[radial-gradient(closest-side,rgba(37,99,235,0.6),transparent)]" />
-      <div className="relative flex items-start justify-between gap-3">
-        <span className="btn-grad grid size-11 shrink-0 place-items-center rounded-xl">
-          <Icon className="size-5" strokeWidth={1.7} aria-hidden />
-        </span>
-        <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-semibold ring-1 ring-white/15">{program.tag}</span>
-      </div>
-      <div className="relative mt-auto pt-14">
-        <h3 className="font-display text-[clamp(3rem,6vw,5rem)] font-bold leading-none tracking-[-0.045em]">{program.title}</h3>
-        <p className="mt-4 max-w-[48ch] text-lg leading-relaxed text-white/70">{program.description}</p>
-        <ProgramCta label={program.cta} href={program.href} className="mt-8" />
       </div>
     </article>
   );
@@ -79,11 +59,12 @@ export default function MentorshipPage() {
       {/* ---------- the four formats ---------- */}
       <section id="formats" className="gutter relative mx-auto max-w-[90rem] scroll-mt-24 pt-20 sm:pt-28">
         <h2 className="font-display text-4xl font-bold tracking-[-0.03em] sm:text-5xl">Four ways to learn with me.</h2>
-        <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-12">
-          <div className="lg:col-span-6"><ProgramCard program={marathon} icon={Route} /></div>
-          <div className="lg:col-span-6"><ProgramCard program={circle} icon={Users} /></div>
-          <div className="md:col-span-2 lg:col-span-7"><FeaturedProgram program={villa} icon={House} /></div>
-          <div className="md:col-span-2 lg:col-span-5"><OneOnOneCard program={oneOnOne} /></div>
+        {/* auto-rows-fr: every row is as tall as the tallest card, so all four match at any width */}
+        <div className="mt-10 grid auto-rows-fr grid-cols-1 gap-4 md:grid-cols-2 lg:gap-5">
+          <ProgramCard program={marathon} icon={Route} />
+          <ProgramCard program={circle} icon={Users} />
+          <ProgramCard program={villa} icon={House} featured />
+          <OneOnOneCard program={oneOnOne} />
         </div>
       </section>
 

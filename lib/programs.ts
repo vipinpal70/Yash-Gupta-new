@@ -17,14 +17,14 @@ export const mentorship = {
     title: "Traders Marathon",
     tag: "Active",
     description: "My multi-timeframe system from start to finish. We take the maths, the risk and the execution in order, so each part builds on the last.",
-    cta: "Ask about Marathon",
-    href: "",
+    cta: "Visit Marathon",
+    href: "https://tradersmarathon.thetradercircle.com",
   } as Program,
   circle: {
     title: "Traders Circle",
     tag: "Coming Soon",
     description: "Learn alongside other traders. We work through Bitcoin and Gold charts together and talk through the reasoning behind each decision.",
-    cta: "Ask about Circle",
+    cta: "Visit Circle",
     href: "",
   } as Program,
   villa: {
