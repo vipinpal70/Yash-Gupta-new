@@ -100,8 +100,10 @@ export async function joinCashback(personId: string, opts: { ip?: string | null;
   const accounts = (await getBrokerAccounts(personId)).filter((a) => a.broker === "elefin" && (!opts.emails || opts.emails.includes(normalizeEmail(a.account_ref))));
   for (const a of accounts) {
     const email = normalizeEmail(a.account_ref);
-    const existing = await one<{ id: string; person_id: string; status: string }>("SELECT id, person_id, status FROM cashback_participants WHERE email = ?", [email]);
-    if (existing && String(existing.person_id) !== String(personId)) {
+    const existing = await one<{ id: string; person_id: string; status: string; broker_account_id: string | null }>("SELECT id, person_id, status, broker_account_id FROM cashback_participants WHERE email = ?", [email]);
+    const moved = !!existing && String(existing.person_id) !== String(personId);
+    // An account an admin disconnected from someone else (lib/member/remove.ts) can be joined by its new owner.
+    if (existing && moved && !(existing.status === "left" && existing.broker_account_id == null)) {
       out.taken.push(email);
       await recordIncident({ source: "cashback", type: "account_taken", personId, reason: `Elefin ${email} is in cashback under person #${existing.person_id}`, details: { email, ownerId: existing.person_id } });
       continue;
@@ -124,7 +126,15 @@ export async function joinCashback(personId: string, opts: { ip?: string | null;
     }
     const c = lookup.client;
     const registered = c.registered_at ? c.registered_at.replace("T", " ").replace(/\.\d+/, "").replace("Z", "").slice(0, 19) : null;
-    if (existing) {
+    if (existing && moved) {
+      // New owner: totals and the custom rate start over. What the previous owner earned stays in their wallet and ledger.
+      await exec(
+        `UPDATE cashback_participants SET person_id = ?, broker_account_id = ?, status = 'active', eligible_lots = 0, commission_total = 0, cashback_total = 0,
+           applied_rate = NULL, rate_override = NULL, consent_at = UTC_TIMESTAMP(), last_trade_check_at = UTC_TIMESTAMP(), next_check_at = NULL, last_error = NULL, last_error_at = NULL
+         WHERE id = ? AND status = 'left' AND broker_account_id IS NULL`,
+        [personId, a.id, existing.id],
+      );
+    } else if (existing) {
       // Rejoining after leaving: start counting from now, never for the time away.
       await exec(
         "UPDATE cashback_participants SET status = 'active', consent_at = UTC_TIMESTAMP(), last_trade_check_at = UTC_TIMESTAMP(), next_check_at = NULL, last_error = NULL, broker_account_id = ? WHERE id = ?",

@@ -4,10 +4,12 @@ import { notFound } from "next/navigation";
 import { setPersonBlocked, savePersonNotes } from "@/app/spaceship/actions";
 import { signOutEverywhere } from "@/app/spaceship/member-actions";
 import { AdminPage, inlineCls, Field, Flash, inputCls, Panel, StatusPill, Submit, Table, ViewOnly, type Search } from "@/components/spaceship/kit";
+import { DeletePerson, DisconnectBroker } from "@/components/spaceship/PersonRemoval";
 import { requireAdminPage } from "@/lib/auth/admin";
 import { rows } from "@/lib/db";
 import { fmt, niceDateTime } from "@/lib/format";
 import { INCIDENT_TYPES, SOURCES, type Source } from "@/lib/incidentTypes";
+import { getIndicatorRequest } from "@/lib/indicators";
 import { memberSessions } from "@/lib/member/session";
 import { can } from "@/lib/permissions";
 import { BROKERS, getBrokerAccounts, getPerson, personLabel, type Access } from "@/lib/people";
@@ -38,7 +40,8 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const p = await getPerson(id);
   if (!p) notFound();
-  const [accounts, access, discord, channel, checks, deliveries, incidents, activity, sessions] = await Promise.all([
+  const deletable = can(admin, "people.delete");
+  const [accounts, access, discord, channel, checks, deliveries, incidents, activity, sessions, indicators] = await Promise.all([
     getBrokerAccounts(id),
     rows<Access & { revoked_reason: string | null; revoked_at: string | null }>("SELECT * FROM product_access WHERE person_id = ? ORDER BY product", [id]),
     rows<{ discord_user_id: string; username: string | null; status: string; joined_at: string | null; left_at: string | null; action_reason: string | null }>(
@@ -66,6 +69,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
       [id, p.telegram_id],
     ),
     memberSessions(id, 20),
+    getIndicatorRequest(id),
   ]);
   const editable = can(admin, "people.manage");
   // Columns added for the two Telegram bots / Discord login (not on the shared Person type).
@@ -134,7 +138,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
                   <div className="text-xs text-muted">
                     {a.broker ? BROKERS[a.broker] : "–"} · verified {niceDateTime(a.verified_at)}
                     {a.product === "videos" ? ` · ${a.deliveries_count} videos sent` : ""}
-                    {a.revoked_reason ? ` · ${a.revoked_reason}` : ""}
+                    {a.revoked_reason && (a.status === "revoked" || a.status === "banned") ? ` · ${a.revoked_reason}` : ""}
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -222,7 +226,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
       </Panel>
 
       <Panel title="Broker accounts" sub="Each account belongs to one person only.">
-        <Table head={["Broker", "Account", "Name", "Lots", "Net deposit", "Status", "Last check", "Verified"]} empty={accounts.length === 0 && "No broker accounts."}>
+        <Table head={["Broker", "Account", "Name", "Lots", "Net deposit", "Status", "Last check", "Verified", ""]} empty={accounts.length === 0 && "No broker accounts."}>
           {accounts.map((b) => (
             <tr key={b.id}>
               <td className="font-semibold">{BROKERS[b.broker]}</td>
@@ -233,6 +237,22 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
               <td>{b.status ?? (b.affiliated ? "affiliated" : "–")}</td>
               <td className="text-xs text-muted">{niceDateTime(b.last_checked_at)}</td>
               <td className="text-xs text-muted">{niceDateTime(b.verified_at)}</td>
+              <td className="text-right">
+                {editable ? (
+                  <DisconnectBroker
+                    key={`${b.id}-${sp.ok ?? sp.err ?? ""}`}
+                    personId={String(p.id)}
+                    accountId={String(b.id)}
+                    broker={BROKERS[b.broker]}
+                    account={b.account_ref}
+                    last={accounts.length === 1}
+                    elefin={b.broker === "elefin"}
+                    tradingView={indicators?.status === "granted" ? indicators.tradingview_username : null}
+                  />
+                ) : (
+                  <ViewOnly />
+                )}
+              </td>
             </tr>
           ))}
         </Table>
@@ -322,6 +342,17 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
           </Panel>
         </div>
       </div>
+
+      {deletable && (
+        <Panel title="Delete user" className="border-red-500/30">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="max-w-[70ch] text-[13px] leading-relaxed text-muted">
+              Erases this person and everything about them, for good. It doesn’t stop them from signing up again: to keep someone out, use Block everywhere.
+            </p>
+            <DeletePerson key={sp.ok ?? sp.err ?? ""} personId={String(p.id)} name={personLabel(p)} />
+          </div>
+        </Panel>
+      )}
     </AdminPage>
   );
 }

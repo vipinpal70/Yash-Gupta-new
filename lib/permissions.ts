@@ -12,7 +12,8 @@ export type Role = keyof typeof ROLES;
 
 export const PERMISSIONS = [
   // People (shared)
-  { id: "people.manage", group: "People", label: "Edit people", hint: "Block / unblock, notes, unlink Telegram or Discord" },
+  { id: "people.manage", group: "People", label: "Edit people", hint: "Block / unblock, notes, disconnect broker accounts, unlink Telegram or Discord" },
+  { id: "people.delete", group: "People", label: "Delete people permanently", hint: "Erase a person and every record about them. Can’t be undone" },
   { id: "people.export", group: "People", label: "Export people", hint: "Download names, phones, emails and Telegram details" },
   { id: "incidents.manage", group: "People", label: "Resolve incidents", hint: "Resolve, ignore and reopen incidents from every product" },
   // 5X Traders community

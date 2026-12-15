@@ -56,7 +56,8 @@ async function coinswitchResults(product: Product, a: BrokerAccount): Promise<Ru
 
 export async function refreshAccess(
   personId: string | number,
-  opts: { source: Source; ip?: string | null; telegramId?: string | null; prefetched?: { accountId: string; elefin?: ElefinClient } },
+  /** `admin`: username, when an admin caused the refresh (the log names them instead of the member). */
+  opts: { source: Source; ip?: string | null; telegramId?: string | null; admin?: string; prefetched?: { accountId: string; elefin?: ElefinClient } },
 ): Promise<RefreshResult> {
   const pid = String(personId);
   const s = await getSettings("broker.");
@@ -173,8 +174,8 @@ export async function refreshAccess(
   await logActivity({
     source: opts.source,
     action: "member.access_refreshed",
-    actorType: "user",
-    actorId: opts.telegramId ?? null,
+    actorType: opts.admin ? "admin" : "user",
+    actorId: opts.admin ?? opts.telegramId ?? null,
     personId: pid,
     summary: PRODUCTS.map((p) => `${PRODUCT_LABEL[p]}: ${products[p].eligible ? "eligible" : "not eligible"}`).join(" · "),
     details: { accounts: accounts.map((a) => `${BROKERS[a.broker]} ${a.account_ref}`), errors },

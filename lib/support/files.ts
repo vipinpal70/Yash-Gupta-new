@@ -1,6 +1,6 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { exec, one, rows, scalar } from "../db";
 
@@ -86,11 +86,17 @@ export async function saveUpload(file: File, owner: { personId?: string | number
 
 export const getAttachment = (id: string) => (/^[a-f0-9]{32}$/.test(id) ? one<AttachmentRow>("SELECT * FROM support_attachments WHERE id = ?", [id]) : Promise.resolve(null));
 
-export async function readAttachmentFile(r: AttachmentRow) {
-  const abs = path.resolve(DIR, r.storage_path);
+/** Absolute path of a stored file; never outside the storage folder. */
+function storedPath(storagePath: string) {
+  const abs = path.resolve(DIR, storagePath);
   if (!abs.startsWith(DIR + path.sep)) throw new Error("Bad attachment path");
-  return readFile(abs);
+  return abs;
 }
+
+export const readAttachmentFile = async (r: AttachmentRow) => readFile(storedPath(r.storage_path));
+
+/** Removes a stored file from disk. One that's already gone is fine. */
+export const deleteAttachmentFile = async (storagePath: string) => rm(storedPath(storagePath), { force: true });
 
 /** Attaches the uploader's own unsent uploads to a message. Returns how many were attached. */
 export async function claimAttachments(ids: unknown, ticketId: string | number, messageId: string | number, owner: { personId?: string | number; admin?: string }) {
