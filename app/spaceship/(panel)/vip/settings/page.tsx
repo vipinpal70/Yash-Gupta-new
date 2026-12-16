@@ -161,8 +161,18 @@ export default async function VipSettingsPage({ searchParams }: { searchParams: 
                   <input name="discord.client_id" inputMode="numeric" defaultValue={raw["discord.client_id"]} placeholder="Detected automatically" disabled={!edit} className={`${inputCls} font-mono`} />
                 </Field>
               </div>
-              {/* Old fallback address: kept as it is (the website address lives in Settings → API keys). */}
+              {/* Old bot server address: kept as it is unless "Clear" is ticked (the website address lives in Settings → API keys). */}
               <input type="hidden" name="discord.public_url" value={raw["discord.public_url"] ?? ""} />
+              {raw["discord.public_url"] && (
+                <label className={cn("flex items-start gap-3 rounded-lg border border-warn/40 bg-warn-soft px-3.5 py-2.5 text-[12.5px]", !edit && "opacity-70")}>
+                  <input type="checkbox" name="discord.clear_public_url" disabled={!edit} className="mt-0.5 size-3.5 shrink-0 accent-[#f97316]" />
+                  <span>
+                    <span className="font-semibold text-ink">Clear the old bot server address</span>{" "}
+                    <code className="break-all font-mono text-[12px]">{raw["discord.public_url"]}</code>
+                    <span className="block text-muted">No longer used: Discord logins now come back to the website. Tick and save to remove it.</span>
+                  </span>
+                </label>
+              )}
               <div className="grid gap-1 rounded-md border border-line px-3 py-2 text-[12.5px]">
                 <span className="text-muted">Redirect URL for Developer Portal → OAuth2 → Redirects</span>
                 <span className="flex flex-wrap items-center gap-2">

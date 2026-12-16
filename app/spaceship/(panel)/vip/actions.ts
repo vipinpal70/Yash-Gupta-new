@@ -91,7 +91,8 @@ export async function saveVipDiscord(form: FormData) {
     "discord.guild_id": str(form, "discord.guild_id"),
     "discord.client_id": str(form, "discord.client_id"),
     "discord.member_role_id": str(form, "discord.member_role_id"),
-    "discord.public_url": normalizeUrl(str(form, "discord.public_url")),
+    // Legacy address of the old bot server: kept as-is unless the admin ticks "Clear the old bot server address".
+    "discord.public_url": checked(form, "discord.clear_public_url") ? "" : normalizeUrl(str(form, "discord.public_url")),
   };
   for (const k of ["discord.guild_id", "discord.client_id", "discord.member_role_id"]) {
     if (values[k] && !SNOWFLAKE.test(values[k])) back(SETTINGS, "err", "Discord IDs are long numbers, e.g. 123456789012345678");
