@@ -242,7 +242,7 @@ Then in Spaceship:
 
 ### Updates
 
-For the `yash-gupta-new` website (port 4002), run `./deploy.sh` in its folder: it pulls, installs, builds, restarts pm2, checks the site answers and reloads nginx. It doesn't restart the bot or the cashback worker.
+For the `yash-gupta-new` website (port 4002), run `./deploy.sh` in its folder: it pulls, installs (the bot's packages too), builds, restarts the site and checks it answers, restarts the community bot and the cashback worker, and reloads nginx. The bot and the worker are restarted only if pm2 runs them from that folder (pm2 names `5x-traders-community-bot` and `yash-gupta-cashback-worker`; others with `BOT_NAME=… WORKER_NAME=… ./deploy.sh`). Otherwise the script warns and leaves them alone, and never starts a second copy.
 
 For the setup above, by hand:
 
