@@ -1,5 +1,5 @@
 import "server-only";
-import { brokerFetchIPv4 } from "../brokerFetch.mjs";
+import { brokerFetchIPv4, fetchErrorMessage } from "../brokerFetch.mjs";
 import { getSettings, type Settings } from "../settings";
 
 /*
@@ -58,7 +58,7 @@ async function get(s: Settings, path: string, timeoutMs = 30_000) {
         signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (e) {
-      throw new ElefinError(`Could not reach the Elefin API: ${e instanceof Error ? e.message : e}`);
+      throw new ElefinError(`Could not reach the Elefin API: ${fetchErrorMessage(e)}`);
     }
     if (res.status === 429 && attempt < 5) {
       await sleep((Number(res.headers.get("retry-after")) || 10) * 1000);

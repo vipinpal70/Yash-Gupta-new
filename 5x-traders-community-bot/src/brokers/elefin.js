@@ -4,7 +4,7 @@
  *   GET /clients/lookup?email=…   one client by email (404 / success:false = not under our partner link)
  */
 
-import { brokerFetchIPv4 } from '../../../lib/brokerFetch.mjs';
+import { brokerFetchIPv4, fetchErrorMessage } from '../../../lib/brokerFetch.mjs';
 
 export class ElefinError extends Error {}
 
@@ -29,7 +29,7 @@ async function get(s, path, timeoutMs = 30_000) {
         signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (e) {
-      throw new ElefinError(`Could not reach the Elefin API: ${e?.message ?? e}`);
+      throw new ElefinError(`Could not reach the Elefin API: ${fetchErrorMessage(e)}`);
     }
     if (res.status === 429 && attempt < 5) {
       await sleep((Number(res.headers.get('retry-after')) || 10) * 1000);

@@ -25,7 +25,7 @@ import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import mysql from 'mysql2/promise';
 import { migrate } from '../lib/schema.mjs';
-import { brokerFetchIPv4 } from '../lib/brokerFetch.mjs';
+import { brokerFetchIPv4, fetchErrorMessage } from '../lib/brokerFetch.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 for (const f of ['.env.local', '.env']) if (existsSync(resolve(ROOT, f))) dotenv.config({ path: resolve(ROOT, f), quiet: true });
@@ -204,7 +204,8 @@ async function elefin(s, path) {
     try {
       res = await brokerFetchIPv4(`${base}${path}`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }, signal: AbortSignal.timeout(30_000) });
     } catch (e) {
-      throw new ElefinError(`Could not reach the Elefin API: ${e.message}`, { api: 'elefin', method: 'GET', request: path, error: e.message });
+      const reason = fetchErrorMessage(e);
+      throw new ElefinError(`Could not reach the Elefin API: ${reason}`, { api: 'elefin', method: 'GET', request: path, error: reason });
     }
     if (res.status === 429 && attempt < 5) {
       await sleep((Number(res.headers.get('retry-after')) || 15) * 1000);
