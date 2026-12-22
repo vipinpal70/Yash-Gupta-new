@@ -1,3 +1,4 @@
+import { Search as SearchIcon } from "lucide-react";
 import Link from "next/link";
 import IncidentActions from "@/components/spaceship/IncidentActions";
 import { AdminPage, Flash, Pill, StatusPill, ViewOnly, inlineCls, type PillTone, type Search } from "@/components/spaceship/kit";
@@ -61,6 +62,7 @@ export default async function IncidentsPage({
   const type = sp.type && sp.type in INCIDENT_TYPES ? sp.type : "";
   const severity = SEVERITIES.find((s) => s === sp.severity) ?? "";
   const page = Math.max(1, Number(sp.page) || 1);
+  const q = (sp.q ?? "").trim().slice(0, 100);
 
   const where: string[] = [];
   const params: unknown[] = [];
@@ -68,10 +70,24 @@ export default async function IncidentsPage({
   if (source) (where.push("i.source = ?"), params.push(source));
   if (type) (where.push("i.type = ?"), params.push(type));
   if (severity) (where.push("i.severity = ?"), params.push(severity));
+  if (q) {
+    // Text: the incident's reason, type and details, and the person's name, email and @username.
+    // A number (or #number): the incident, person or Telegram ID. Type labels as shown on the page match too.
+    const like = (s: string) => `%${s.replace(/[!%_]/g, "!$&")}%`;
+    const conds = ["i.reason", "i.type", "i.details", "p.full_name", "p.email"].map((c) => `${c} LIKE ? ESCAPE '!'`);
+    params.push(...Array(conds.length).fill(like(q)));
+    conds.push("p.telegram_username LIKE ? ESCAPE '!'");
+    params.push(like(q.replace(/^@/, "")));
+    const id = q.replace(/^#/, "");
+    if (/^\d{1,20}$/.test(id)) (conds.push("i.id = ?", "i.person_id = ?", "i.telegram_id = ?"), params.push(id, id, id));
+    const labelled = Object.entries(INCIDENT_TYPES).filter(([, v]) => v.label.toLowerCase().includes(q.toLowerCase())).map(([k]) => k);
+    if (labelled.length) (conds.push(`i.type IN (${labelled.map(() => "?").join(", ")})`), params.push(...labelled));
+    where.push(`(${conds.join(" OR ")})`);
+  }
   const w = where.length ? `WHERE ${where.join(" AND ")}` : "";
 
   const [total, list, counts] = await Promise.all([
-    scalar(`SELECT COUNT(*) FROM incidents i ${w}`, params),
+    scalar(`SELECT COUNT(*) FROM incidents i LEFT JOIN people p ON p.id = i.person_id ${w}`, params),
     rows<Inc>(
       `SELECT i.*, p.full_name, p.telegram_username, p.telegram_first_name, p.email,
          (SELECT GROUP_CONCAT(s.id) FROM incidents s
@@ -85,7 +101,7 @@ export default async function IncidentsPage({
   ]);
   const count = (s: string) => Number(counts.find((c) => c.status === s)?.n ?? 0);
   const editable = can(admin, "incidents.manage");
-  const query = { status, source, type, severity };
+  const query = { status, source, type, severity, q };
   const path = `/spaceship/incidents?${new URLSearchParams(Object.entries({ ...query, page: page > 1 ? String(page) : "" }).filter(([, v]) => v) as [string, string][])}`;
   const pages = Math.ceil(total / PER_PAGE);
   const pageHref = (p: number) => `/spaceship/incidents?${new URLSearchParams(Object.entries({ ...query, page: String(p) }).filter(([, v]) => v) as [string, string][])}`;
@@ -96,7 +112,7 @@ export default async function IncidentsPage({
     return (
       <Link
         key={value}
-        href={`/spaceship/incidents?status=${value}`}
+        href={`/spaceship/incidents?${new URLSearchParams({ status: value, ...(q ? { q } : {}) })}`}
         className={`h-7 rounded-md px-2.5 text-[12.5px] leading-7 ${active ? "bg-[#1c1c1c] font-medium text-ink shadow-sm" : "text-muted hover:text-ink"}`}
       >
         {label}
@@ -118,6 +134,18 @@ export default async function IncidentsPage({
         </div>
         <form method="get" className="flex flex-wrap items-center gap-2">
           <input type="hidden" name="status" value={status} />
+          <div className="relative w-72 max-w-full">
+            <SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" aria-hidden />
+            <input
+              name="q"
+              type="search"
+              defaultValue={q}
+              maxLength={100}
+              placeholder="Reason, name, email, @username, Telegram ID, #id"
+              aria-label="Search incidents"
+              className={`${inlineCls} w-full pl-8`}
+            />
+          </div>
           <Select name="source" label="Source" defaultValue={source} submitOnChange className={`${inlineCls} w-auto`}>
             <option value="">All</option>
             {Object.entries(SOURCES).map(([k, v]) => (
@@ -244,7 +272,7 @@ export default async function IncidentsPage({
               {list.length === 0 && (
                 <tr>
                   <td colSpan={6} className="px-3 py-10 text-center text-muted">
-                    No incidents here.
+                    {q ? `No incidents match “${q}”.` : "No incidents here."}
                   </td>
                 </tr>
               )}
