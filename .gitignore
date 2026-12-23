@@ -9,3 +9,6 @@ next-env.d.ts
 
 # support attachments (server disk, never public)
 storage/
+
+# generated newsletter previews
+newsletters/**/*.preview.html
