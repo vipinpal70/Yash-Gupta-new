@@ -54,7 +54,7 @@ export const INCIDENT_TYPES = {
   cashback_payout_error: { label: "Cashback payout error", severity: "error", hint: "A payout request or an approve / reject failed on the server." },
   // Newsletter (scripts/newsletter-worker.mjs)
   newsletter_build_failed: { label: "Newsletter build failed", severity: "error", hint: "A newsletter couldn’t be built (trade record, Forex Factory or news feeds unreachable or not ready). The worker retries every 15 minutes until the send time passes." },
-  newsletter_send_failed: { label: "Newsletter send failed", severity: "error", hint: "Sending through the SMTP mailbox failed (login, sending limit or network). Sending pauses for 15 minutes and resumes where it stopped." },
+  newsletter_send_failed: { label: "Newsletter send failed", severity: "error", hint: "Sending through the SMTP mailbox failed (login, sending limit or network). Sending pauses for 15 minutes (an hour when the mailbox’s daily limit is reached) and resumes where it stopped." },
   newsletter_worker_error: { label: "Newsletter worker error", severity: "error", hint: "A newsletter worker pass crashed. Check pm2 logs yash-gupta-newsletter-worker." },
   // Website
   site_error: { label: "Website error", severity: "error", hint: "A page or API on the website failed." },

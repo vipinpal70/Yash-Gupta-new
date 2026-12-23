@@ -75,7 +75,7 @@ export default async function NewsletterSettingsPage({ searchParams }: { searchP
               ]}
             />
             <p className="mt-3 border-t border-line pt-3 text-[12px] text-muted">
-              The sending mailbox and its password are in the server’s .env (SENDER_EMAIL, EMAIL_PASSWORD, SMTP_SERVER, SMTP_PORT), not here. Set the daily limit to what your mailbox plan allows: anything above it waits for the next day.
+              The sending mailbox and its password are in the server’s .env (SENDER_EMAIL, EMAIL_PASSWORD, SMTP_SERVER, SMTP_PORT), not here. GoDaddy Professional Email sends at most 500 emails a day over SMTP, counting previews, tests and any other mail from that mailbox, so keep the limit a little below 500. Members over the limit get the newsletter the next day, in a random order each time so it isn’t always the same people.
             </p>
           </Panel>
         </div>

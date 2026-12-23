@@ -49,6 +49,7 @@ const HEARTBEAT_KEY = 'newsletter.worker_heartbeat';
 const GRACE_HOURS = 6; // a due send still goes out this long after its time (worker restarts, retries)
 const RETRY_BUILD_MIN = 15;
 const SMTP_PAUSE_MIN = 15;
+const SMTP_LIMIT_PAUSE_MIN = 60; // the mailbox's own daily cap was hit: wait longer before trying again
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log(`[${new Date().toISOString()}]`, ...a);
@@ -265,7 +266,8 @@ async function sendDue(e, cfg) {
   const label = `${KINDS[e.kind]?.label ?? e.kind} #${e.id}`;
 
   if (e.status === 'scheduled') {
-    const snap = await q(`INSERT IGNORE INTO newsletter_deliveries (edition_id, person_id, email) SELECT ?, x.person_id, x.email FROM (${recipientsSql(cfg)}) x`, [e.id]);
+    // Random order: when the daily limit holds some members back to the next day, it isn't always the same ones.
+    const snap = await q(`INSERT IGNORE INTO newsletter_deliveries (edition_id, person_id, email) SELECT ?, x.person_id, x.email FROM (${recipientsSql(cfg)}) x ORDER BY RAND()`, [e.id]);
     const [{ n }] = await q('SELECT COUNT(*) AS n FROM newsletter_deliveries WHERE edition_id = ?', [e.id]);
     await q("UPDATE newsletter_editions SET status = 'sending', started_at = UTC_TIMESTAMP(), recipients = ? WHERE id = ? AND status = 'scheduled'", [n, e.id]);
     log(`Sending ${label} "${e.subject}" to ${n} recipients (${snap.affectedRows} queued)`);
@@ -300,11 +302,20 @@ async function sendDue(e, cfg) {
         if (kind === 'recipient') {
           await q("UPDATE newsletter_deliveries SET status = 'failed', attempts = attempts + 1, error = ? WHERE id = ?", [msg, d.id]);
         } else {
-          await q("UPDATE newsletter_deliveries SET status = IF(attempts + 1 >= 5, 'failed', 'queued'), attempts = attempts + 1, error = ? WHERE id = ?", [msg, d.id]);
-          smtpPausedUntil = Date.now() + SMTP_PAUSE_MIN * 60_000;
+          // The mailbox's daily cap (other mail from it counts too) resets within a day, so a limit error gets hourly
+          // retries for 30 hours before the member is marked failed; other errors get 5 tries.
+          const maxTries = kind === 'limit' ? 30 : 5;
+          await q("UPDATE newsletter_deliveries SET status = IF(attempts + 1 >= ?, 'failed', 'queued'), attempts = attempts + 1, error = ? WHERE id = ?", [maxTries, msg, d.id]);
+          const pauseMin = kind === 'limit' ? SMTP_LIMIT_PAUSE_MIN : SMTP_PAUSE_MIN;
+          smtpPausedUntil = Date.now() + pauseMin * 60_000;
           await writeBeat({ smtpPausedUntil: new Date(smtpPausedUntil).toISOString(), error: `SMTP ${kind}: ${msg.slice(0, 200)}` });
-          log(`SMTP ${kind} error, pausing sends for ${SMTP_PAUSE_MIN} min: ${msg}`);
-          await incident({ type: 'newsletter_send_failed', reason: `SMTP ${kind === 'auth' ? 'login failed' : kind === 'limit' ? 'sending limit reached' : 'error'}: ${msg.slice(0, 160)}`, details: { edition: e.id, error: msg } });
+          log(`SMTP ${kind} error, pausing sends for ${pauseMin} min: ${msg}`);
+          await incident({
+            type: 'newsletter_send_failed',
+            severity: kind === 'limit' ? 'warning' : 'error',
+            reason: `SMTP ${kind === 'auth' ? 'login failed' : kind === 'limit' ? 'daily sending limit reached, retrying hourly' : 'error'}: ${msg.slice(0, 160)}`,
+            details: { edition: e.id, error: msg },
+          });
           break;
         }
       }
