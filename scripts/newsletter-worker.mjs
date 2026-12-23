@@ -25,8 +25,8 @@ import dotenv from 'dotenv';
 import mysql from 'mysql2/promise';
 import { migrate } from '../lib/schema.mjs';
 import { buildEdition, buildTimeFor } from '../lib/newsletter/build.mjs';
-import { KINDS, newsletterConfig } from '../lib/newsletter/config.mjs';
-import { classifyError, createTransport, HERO_PATH, newRef, sendEmail } from '../lib/newsletter/mailer.mjs';
+import { GRACE_HOURS, KINDS, newsletterConfig } from '../lib/newsletter/config.mjs';
+import { classifyError, createTransport, HERO_PATH, newRef, sendEmail, withPreviewBanner } from '../lib/newsletter/mailer.mjs';
 import { HERO_CID } from '../lib/newsletter/render.mjs';
 import { countRecipientsSql, recipientsSql } from '../lib/newsletter/recipients.mjs';
 import { SourceError } from '../lib/newsletter/sources.mjs';
@@ -46,7 +46,6 @@ const ONCE = !!args.once;
 const PREVIEW = typeof args.preview === 'string' ? args.preview : null;
 
 const HEARTBEAT_KEY = 'newsletter.worker_heartbeat';
-const GRACE_HOURS = 6; // a due send still goes out this long after its time (worker restarts, retries)
 const RETRY_BUILD_MIN = 15;
 const SMTP_PAUSE_MIN = 15;
 const SMTP_LIMIT_PAUSE_MIN = 60; // the mailbox's own daily cap was hit: wait longer before trying again
@@ -218,20 +217,13 @@ async function build(kind, at, cfg, s, reason) {
 
 /** Emails the built edition to the preview addresses, with a banner saying when it goes out and to how many. */
 async function sendPreview(id, cfg) {
-  const [e] = await q('SELECT id, kind, subject, html, text_body, send_at, notes FROM newsletter_editions WHERE id = ?', [id]);
+  const [e] = await q('SELECT id, kind, subject, html, text_body, send_at, force_send, notes FROM newsletter_editions WHERE id = ?', [id]);
   if (!e?.html) return;
   if (!cfg.previewEmails.length) {
     log('No preview address set (newsletter.preview_emails or RECIPIENT_EMAIL), preview not sent');
     return;
   }
-  const n = await countRecipients(cfg);
-  const when = fmtWhen(parseTime(e.send_at));
-  const banner = `<div style="background:#FFF4D6;border-bottom:1px solid #F2D27A;padding:12px 16px;font:14px/20px Helvetica,Arial,sans-serif;color:#5C4400;text-align:center">
-<b>Preview.</b> This goes to ${n} member${n === 1 ? '' : 's'} on ${when}. To stop or rebuild it, open <a href="${cfg.siteUrl}/spaceship/newsletter" style="color:#5C4400">Spaceship → Newsletter</a>.${
-    e.notes ? `<br><span style="font-size:12px">Notes: ${e.notes.replace(/[<>&]/g, '').replace(/\n/g, ' · ')}</span>` : ''
-  }</div>`;
-  const html = e.html.replace(/(<body[^>]*>)/, `$1\n${banner}`);
-  const text = `PREVIEW: goes to ${n} members on ${when}.\n\n${e.text_body}`;
+  const { html, text } = withPreviewBanner({ ...e, send_at: parseTime(e.send_at) }, { cfg, recipients: await countRecipients(cfg) });
   try {
     const transport = getTransport(cfg);
     for (const to of cfg.previewEmails) {

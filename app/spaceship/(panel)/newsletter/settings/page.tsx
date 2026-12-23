@@ -19,18 +19,18 @@ export default async function NewsletterSettingsPage({ searchParams }: { searchP
       <Flash ok={sp.ok} err={sp.err} />
       <div className="grid items-start gap-3 xl:grid-cols-2">
         <div className="grid gap-3">
-          <Panel title="Trade results" sub="Verified trades of the 7 days before the send day, from verifiedtrades.thetradercircle.com." right={!edit && <ViewOnly />}>
+          <Panel title="Trade results" sub="Verified trades of the previous Monday–Sunday week, from verifiedtrades.thetradercircle.com. Send it on Monday or Tuesday so the week is fresh." right={!edit && <ViewOnly />}>
             <SettingsForm
               {...form}
               fields={[
                 { key: "newsletter.trades_enabled", label: "Send automatically", type: "bool" },
-                { key: "newsletter.trades_day", label: "Day (sun … sat)", placeholder: "sun" },
+                { key: "newsletter.trades_day", label: "Day (sun … sat)", placeholder: "tue" },
                 { key: "newsletter.trades_time", label: "Time (24-hour, IST)", placeholder: "10:00" },
                 { key: "newsletter.lot_size", label: "Lot size for P&L", type: "number" },
               ]}
             />
           </Panel>
-          <Panel title="Week ahead" sub="US events from Forex Factory, market headlines and AI commentary for the coming Monday–Sunday." right={!edit && <ViewOnly />}>
+          <Panel title="Week ahead" sub="US events from Forex Factory, market headlines and AI commentary for the current Monday–Sunday week, or the next one when it goes out on a Sunday." right={!edit && <ViewOnly />}>
             <SettingsForm
               {...form}
               fields={[
@@ -45,7 +45,7 @@ export default async function NewsletterSettingsPage({ searchParams }: { searchP
               <Link href="/spaceship/support/settings" className="text-ink underline decoration-zinc-600 underline-offset-2">
                 Support → AI &amp; settings
               </Link>
-              . Without one, standard text is used. Forex Factory’s calendar switches to the new week on Sunday ≈ 10:30 AM IST, so send it after that.
+              . Without one, standard text is used. Forex Factory publishes the next week’s calendar on Sunday ≈ 10:30 AM IST: a Sunday edition sent earlier waits for it.
             </p>
           </Panel>
           <Panel title="Traders Marathon section" right={!edit && <ViewOnly />}>

@@ -1,13 +1,15 @@
-import { Ban, Eye, Hammer, MailCheck, Mails, RefreshCw, Send, Timer, UserMinus, Users } from "lucide-react";
+import { Ban, CalendarRange, Eye, Hammer, History, MailCheck, Mails, RefreshCw, Timer, UserMinus, Users } from "lucide-react";
 import Link from "next/link";
 import HintTip from "@/components/spaceship/HintTip";
-import { AdminPage, btnCls, Flash, Panel, Pill, StatTile, ViewOnly, type PillTone, type Search } from "@/components/spaceship/kit";
+import { AdminPage, btnCls, Flash, inlineCls, Panel, Pill, StatTile, ViewOnly, type PillTone, type Search } from "@/components/spaceship/kit";
+import { SendNowButton, SendTestButton } from "@/components/spaceship/newsletter/NewsletterDialogs";
+import Select from "@/components/spaceship/Select";
 import { requireAdminPage } from "@/lib/auth/admin";
 import { ago } from "@/lib/format";
-import { getOverview, getWorkerBeat, GRACE_HOURS, KIND_LABEL, listEditions, type Edition } from "@/lib/newsletter/admin";
+import { getOverview, getWorkerBeat, GRACE_HOURS, KIND_LABEL, listEditions, MAX_TEST_ADDRESSES, pastOptions, type Edition } from "@/lib/newsletter/admin";
 import { fmtRange, fmtWhen } from "@/lib/newsletter/time.mjs";
 import { can } from "@/lib/permissions";
-import { buildNextAction, cancelAction, rebuildAction, sendNowAction, sendTestAction } from "./actions";
+import { buildNextAction, buildPastAction, cancelAction, rebuildAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -37,8 +39,9 @@ function Act({ action, id, children, variant = "outline", title }: { action: (f:
 }
 
 export default async function NewsletterPage({ searchParams }: { searchParams: Search }) {
-  const [admin, sp, o, beat, editions] = await Promise.all([requireAdminPage(), searchParams, getOverview(), getWorkerBeat(), listEditions()]);
+  const [admin, sp, o, beat, editions, past] = await Promise.all([requireAdminPage(), searchParams, getOverview(), getWorkerBeat(), listEditions(), pastOptions()]);
   const manage = can(admin, "newsletter.manage");
+  const graceMs = GRACE_HOURS * 3_600_000;
   const enabled = new Set(o.kinds.filter((k) => k.enabled).map((k) => k.kind));
   const daysToSend = Math.ceil(o.recipients / Math.max(1, o.dailyLimit));
 
@@ -76,6 +79,9 @@ export default async function NewsletterPage({ searchParams }: { searchParams: S
                     <Timer className="size-3.5" aria-hidden /> Next send <span className="text-ink">{fmtWhen(new Date(k.nextSend))}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
+                    <CalendarRange className="size-3.5" aria-hidden /> {k.kind === "trades" ? "Trades of" : "Events of"} <span className="text-ink">{k.covers}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
                     <Hammer className="size-3.5" aria-hidden /> Built and previewed from <span className="text-ink">{fmtWhen(new Date(k.buildAt))}</span>
                   </div>
                   {!k.enabled && <div>Switched off: nothing is built or sent unless you build it here and press Send now.</div>}
@@ -91,6 +97,28 @@ export default async function NewsletterPage({ searchParams }: { searchParams: S
               </div>
             ))}
           </div>
+          {manage && (
+            <form action={buildPastAction} className="mt-3 grid gap-2 rounded-lg border border-line p-3">
+              <div className="flex items-center gap-1.5 font-semibold">
+                <History className="size-4 text-muted" aria-hidden /> Build an earlier edition
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Select name="slot" aria-label="Earlier edition" defaultValue={(past.find((x) => !x.status) ?? past.find((x) => !x.disabled))?.value} disabled={past.every((x) => x.disabled)} className={`${inlineCls} min-w-0 flex-1`}>
+                  {past.map((x) => (
+                    <option key={x.value} value={x.value} disabled={x.disabled}>
+                      {x.label}
+                    </option>
+                  ))}
+                </Select>
+                <button type="submit" className={btnCls.outline} disabled={past.every((x) => x.disabled)}>
+                  <Hammer className="size-3.5" aria-hidden /> Build
+                </button>
+              </div>
+              <p className="text-[12px] text-muted">
+                Built from that week’s data and emailed to the preview addresses. It isn’t sent to members unless you press Send now on it below. Trade results go back {past.filter((x) => x.kind === "trades").length} weeks; the week ahead only for the week now under way, because Forex Factory only publishes the current week’s calendar.
+              </p>
+            </form>
+          )}
         </Panel>
 
         <div className="grid gap-3">
@@ -129,8 +157,13 @@ export default async function NewsletterPage({ searchParams }: { searchParams: S
           <div className="-m-3.5 divide-y divide-line">
             {editions.map((e: Edition) => {
               const [text, tone] = STATUS[e.status] ?? [e.status, "muted" as PillTone];
-              const off = e.status === "scheduled" && !enabled.has(e.kind) && !e.force_send;
-              const missed = e.status === "scheduled" && !e.force_send && !off && (utc(e.send_at)?.getTime() ?? 0) < Date.now() - GRACE_HOURS * 3_600_000;
+              const sendAt = utc(e.send_at)?.getTime() ?? 0;
+              // Past its send time by more than the grace: never sent on its own. Built after that time = an earlier
+              // edition built on purpose; built before = missed (the worker was stopped when it was due).
+              const late = e.status === "scheduled" && !e.force_send && sendAt < Date.now() - graceMs;
+              const earlier = late && (utc(e.built_at)?.getTime() ?? 0) > sendAt + graceMs;
+              const missed = late && !earlier;
+              const off = e.status === "scheduled" && !enabled.has(e.kind) && !e.force_send && !late;
               return (
                 <div key={e.id} className="grid gap-2 px-3.5 py-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
                   <div className="min-w-0">
@@ -140,12 +173,13 @@ export default async function NewsletterPage({ searchParams }: { searchParams: S
                       <Pill text={text} tone={tone} />
                       {off && <Pill text="Newsletter off: won’t send" tone="warn" />}
                       {missed && <Pill text={`Missed its send time by over ${GRACE_HOURS} h: Send now or Cancel`} tone="warn" />}
+                      {earlier && <Pill text="Earlier edition: sent only with Send now" tone="info" />}
                     </div>
                     {e.subject && <div className="mt-0.5 truncate text-ink">{e.subject}</div>}
                     <div className="mt-0.5 text-[12px] text-muted">
                       {e.status === "sent" || e.status === "sending"
                         ? `${e.sent_count} of ${e.recipients} sent${e.failed_count ? `, ${e.failed_count} failed` : ""} · started ${when(e.started_at)}${e.finished_at ? ` · finished ${when(e.finished_at)}` : ""}`
-                        : `Sends ${when(e.send_at)}${e.preview_sent_at ? ` · preview emailed ${ago(e.preview_sent_at)}` : ""}${e.changed_by ? ` · last changed by ${e.changed_by}` : ""}`}
+                        : `${earlier ? `For ${when(e.scheduled_for)} · built ${ago(e.built_at!)}` : `Sends ${when(e.send_at)}`}${e.preview_sent_at ? ` · preview emailed ${ago(e.preview_sent_at)}` : ""}${e.changed_by ? ` · last changed by ${e.changed_by}` : ""}`}
                     </div>
                     {e.error && <div className="mt-1 break-words text-[12px] text-red-300">{e.error}{e.next_build_at && e.status === "failed" ? ` · retrying ${when(e.next_build_at)}` : ""}</div>}
                     {e.notes && <div className="mt-1 whitespace-pre-line break-words text-[12px] text-amber-200/90">{e.notes}</div>}
@@ -158,16 +192,10 @@ export default async function NewsletterPage({ searchParams }: { searchParams: S
                     )}
                     {manage ? (
                       <>
-                        {e.subject && ["scheduled", "sending", "sent"].includes(e.status) && (
-                          <Act action={sendTestAction} id={e.id} title="Email it to the preview addresses now">
-                            <MailCheck className="size-3.5" aria-hidden /> Send test
-                          </Act>
+                        {e.subject && ["scheduled", "sending", "sent", "cancelled"].includes(e.status) && (
+                          <SendTestButton id={e.id} subject={e.subject} scheduled={e.status === "scheduled"} saved={o.previewEmails} sentToday={o.sentToday} dailyLimit={o.dailyLimit} maxAddresses={MAX_TEST_ADDRESSES} />
                         )}
-                        {e.status === "scheduled" && (
-                          <Act action={sendNowAction} id={e.id} title="Send to every recipient now">
-                            <Send className="size-3.5" aria-hidden /> Send now
-                          </Act>
-                        )}
+                        {e.status === "scheduled" && <SendNowButton id={e.id} subject={e.subject ?? ""} recipients={o.recipients} pastDue={late ? when(e.scheduled_for) : null} off={!enabled.has(e.kind) && !e.force_send} />}
                         {["scheduled", "failed", "cancelled", "skipped"].includes(e.status) && (
                           <Act action={rebuildAction} id={e.id} title="Build again from fresh data and email a new preview">
                             <RefreshCw className="size-3.5" aria-hidden /> Rebuild

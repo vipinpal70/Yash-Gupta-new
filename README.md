@@ -157,7 +157,7 @@ Partner brokers and prop firms are edited in **Website → Partners**. Their "Op
 
 ### Newsletters
 
-Two weekly emails to members: **Trade results** (the past week's verified trades, Saturday 10:00 IST by default) and **Week ahead** (US events from Forex Factory, market headlines and AI commentary, Monday 07:00 IST). The newsletter worker builds each edition from live data, emails a preview to the team a few hours before, and sends it at its time unless an admin cancels it in **Spaceship → Newsletter**. It sends through the SMTP mailbox in `.env` within a daily limit (GoDaddy allows 500 a day). Every email has a signed unsubscribe link and one-click unsubscribe. Both newsletters are off until switched on. Full guide: [docs/newsletters.md](docs/newsletters.md).
+Two weekly emails to members: **Trade results** (the previous Monday–Sunday week's verified trades, Tuesday 10:00 IST by default) and **Week ahead** (the current week's US events from Forex Factory, market headlines and AI commentary, Monday 07:00 IST). The newsletter worker builds each edition from live data, emails a preview to the team a few hours before, and sends it at its time unless an admin cancels it in **Spaceship → Newsletter**. It sends through the SMTP mailbox in `.env` within a daily limit (GoDaddy allows 500 a day). Every email has a signed unsubscribe link and one-click unsubscribe. Both newsletters are off until switched on. Full guide: [docs/newsletters.md](docs/newsletters.md).
 
 ## Database
 

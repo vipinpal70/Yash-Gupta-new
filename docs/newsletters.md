@@ -23,10 +23,10 @@ someone switches them on in Spaceship.
 
 | | Trade results | Week ahead |
 | --- | --- | --- |
-| Default send time | Saturday 10:00 IST | Monday 07:00 IST |
-| Covers | The 7 days before the send day | The Monday–Sunday week that starts on the send day or the next Monday |
+| Default send time | Tuesday 10:00 IST | Monday 07:00 IST |
+| Covers | The previous Monday–Sunday week | The current Monday–Sunday week, or the next one when it goes out on a Sunday |
 | Data | The verified trade record at `verifiedtrades.thetradercircle.com/api/data` | Forex Factory's weekly calendar, market news feeds and AI commentary |
-| Example subject | *Proof over promises: 24 verified trades, 15–21 Dec* | *The week ahead: Core PCE Price Index, Final GDP and more* |
+| Example subject | *Proof over promises: 24 verified trades, 14–20 Dec* | *The week ahead: Core PCE Price Index, Final GDP and more* |
 | Skipped when | No verified trades that week | Never (it goes out without the news section if the feeds fail) |
 
 Both end with the **Traders Marathon** section (next batch date, fee and a button), a risk disclaimer and an
@@ -34,6 +34,9 @@ unsubscribe link. The Marathon batch date is hidden once it has passed.
 
 ### Trade results
 
+- It covers the **previous week**, Monday to Sunday (IST): the last full week before the send day's week. Weeks
+  run to Sunday because some channels (BTC Indicator) trade at weekends. Sent on a Monday or Tuesday, it reports the
+  week that has just ended; sent later in the week, it reports the same week, so the results are days old.
 - Trades, wins, losses, break-evens, win rate and profit in US dollars, with a bar chart and a short takeaway.
 - **Outcome:** `TP` is a win, `SL` a loss, `BE` break-even. Without a result, the sign of the pips (or R) decides.
 - **Win rate** = wins / (wins + losses). Break-evens are left out.
@@ -43,6 +46,8 @@ unsubscribe link. The Marathon batch date is hidden once it has passed.
 
 ### Week ahead
 
+- It covers the **current week**, Monday to Sunday (IST), or the **next week** when it goes out on a Sunday. Forex
+  Factory publishes the next week on Sunday at about 10:30 IST, so a Sunday edition is built after that.
 - **Calendar:** US (USD) events from Forex Factory, in IST. It lists every high-impact event and bank holiday first,
   then medium-impact ones, up to 10 rows. If that gives fewer than 7 rows, it adds selected low-impact releases
   (Durable Goods, Unemployment Claims, Retail Sales, PPI, ISM, JOLTS and the like). It also adds the Deribit
@@ -62,11 +67,12 @@ unsubscribe link. The Marathon batch date is hidden once it has passed.
 
 1. **Build.** `newsletter.preview_hours` (default 3) before the send time, the worker builds the edition, but not
    before its data is complete:
-   - Trade results: once the 7-day window has ended (00:20 IST on the send day).
-   - Week ahead: once Forex Factory has switched to the new week (Sunday 11:00 IST).
+   - Trade results: once the previous week has ended (Monday 00:20 IST).
+   - Week ahead sent on a Sunday: once Forex Factory has published the next week (Sunday 11:00 IST).
 
    The worker then emails a **preview** to the preview addresses. A yellow banner says how many members it goes to,
-   when, and any notes.
+   when, and any notes. For a newsletter that is switched off, or an [earlier edition](#earlier-editions), the
+   banner says instead that it goes out only with **Send now**.
 2. **Retry.** If the data isn't ready or a source is down, the edition is marked **Failed** and rebuilt every 15
    minutes until 6 hours after its send time. Each failure raises a *Newsletter build failed* incident.
 3. **Send.** At the send time the worker:
@@ -83,6 +89,8 @@ Safety rules:
   still work for it.
 - If the worker was stopped and an edition is more than 6 hours past its send time, it is not sent automatically, so a
   stale week ahead never arrives days late. Spaceship marks it *Missed its send time*: press **Send now** or **Cancel**.
+- **Send now** asks first, showing how many members it goes to.
+- **Rebuild** puts an edition back on its own send time, even if **Send now** was pressed before.
 - Members who unsubscribe after the snapshot are skipped. **Cancel** during a send skips everyone who hasn't had it yet.
 
 Edition statuses in Spaceship:
@@ -132,9 +140,11 @@ The newsletters are sent from a GoDaddy Professional Email mailbox (`smtpout.sec
 - **Members over the limit get the newsletter the next day.** The order is random each time, so it isn't always the
   same people.
 - **What that means with about 500 members:**
-  - About 20 get Trade results on Sunday instead of Saturday.
-  - For Week ahead, about 40 are late: some around 10:00 on Monday, some on Tuesday morning, because Sunday's
-    leftovers still count in the 24-hour window.
+  - Week ahead (Monday 07:00): about 20 get it on Tuesday around 07:00, when Monday's first emails leave the
+    24-hour window.
+  - Trade results (Tuesday 10:00): those 20 still count, so about 40 get it on Wednesday, half around 07:00 and
+    half around 10:00.
+  - Keep the two send times more than a day apart, or one newsletter's members wait for the other's.
   - If fewer than 480 members have a verified email, nobody is late.
 
 When sending fails:
@@ -155,7 +165,8 @@ small change: an SMTP username separate from the From address.
 
 - **Tiles:** recipients, newsletter emails sent in the last 24 hours against the daily limit, unsubscribed, editions.
 - **Schedule:** per newsletter, whether it's on, the next send and when it will be built, and **Build next edition
-  now**. That button builds it right away and emails the preview; it still sends at its usual time.
+  now**. That button builds it right away and emails the preview; it still sends at its usual time. Below them,
+  **Build an earlier edition** (see [Earlier editions](#earlier-editions)).
 - **Worker:** online or offline (offline after 3 minutes without a heartbeat), and what it is doing.
 - **Setup checklist:** SMTP mailbox, signed unsubscribe links, preview addresses, AI key, and whether the recipients
   fit in the daily limit.
@@ -164,18 +175,49 @@ small change: an SMTP username separate from the From address.
 | Action | When | What it does |
 | --- | --- | --- |
 | Preview | Built | Opens the email as members will see it |
-| Send test | Scheduled, sending or sent | Emails it now to the preview addresses |
-| Send now | Scheduled | Sends it now, even if the newsletter is switched off or missed its time |
+| Send test | Built (scheduled, sending, sent or cancelled) | Opens a dialog with two options (see [Test emails](#test-emails)) |
+| Send now | Scheduled | Asks first, then sends it now, even if the newsletter is switched off, missed its time or is an earlier edition |
 | Rebuild | Scheduled, failed, cancelled or skipped | Builds it again from fresh data and emails a new preview |
 | Cancel / Stop | Before or during sending | Nobody else gets it |
+
+### Earlier editions
+
+**Build an earlier edition** builds an edition for a week that has already gone by, for example one that was never
+sent, or to see how an old week would have looked. Pick the week and press **Build**. The worker builds it within a
+minute from that week's data and emails the preview.
+
+| Newsletter | Weeks you can pick | Why |
+| --- | --- | --- |
+| Trade results | The last 12 weeks, by the current send day and time. Each covers the Monday–Sunday week before its send day | The verified trade record keeps its history |
+| Week ahead | Only the week now under way | Forex Factory's feed only holds the current week (New York time, Sunday to Saturday), so an older week's calendar can't be fetched. The news section uses the latest headlines |
+
+- An earlier edition is **never sent on its own**: its send time has passed. Spaceship marks it *Earlier edition: sent
+  only with Send now*, and its preview banner says the same. To send it to members, press **Send now** on it.
+- A week already sent can't be picked. A week already built is built again from fresh data.
+- If the week ahead can no longer be built (the feed has moved on to the next week), it fails without retrying, with
+  that reason.
+
+### Test emails
+
+**Send test** on an edition opens a dialog with two options:
+
+1. **Send a test email to** typed addresses: up to 5, separated by commas. The email is exactly what members get,
+   with `[Test]` at the start of the subject.
+2. **Send the preview to the saved addresses** (`newsletter.preview_emails`, else `RECIPIENT_EMAIL`). For an
+   edition still to be sent, it has the yellow preview banner, like the preview the worker emails after a build.
+   For a sent or cancelled one, it goes as a plain `[Test]` copy.
+
+The result shows in the dialog. Test emails are sent by the website at once, not by the worker, from the same
+mailbox, so they count toward GoDaddy's daily limit but not toward the newsletter's own count. The default limit of
+480 leaves room for them. The unsubscribe link in a test does nothing. Each test is recorded in the activity log.
 
 ### Newsletter → Settings (`/spaceship/newsletter/settings`)
 
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `newsletter.trades_enabled` / `week_enabled` | off | Send each newsletter automatically |
-| `newsletter.trades_day` / `trades_time` | `sat` / `10:00` | Trade results send day and time (24-hour IST) |
-| `newsletter.week_day` / `week_time` | `mon` / `07:00` | Week ahead send day and time. Forex Factory switches weeks on Sunday at about 10:30 IST, so send after that |
+| `newsletter.trades_day` / `trades_time` | `tue` / `10:00` | Trade results send day and time (24-hour IST). It covers the previous Monday–Sunday week, so Monday or Tuesday sends it soonest |
+| `newsletter.week_day` / `week_time` | `mon` / `07:00` | Week ahead send day and time. It covers the current week, or the next one when sent on a Sunday (built once Forex Factory publishes it, about 10:30 IST) |
 | `newsletter.lot_size` | `1` | Lot size used for the profit figure |
 | `newsletter.ai_model` | empty | Model for the commentary. Empty means the support assistant's model |
 | `newsletter.marathon_enabled` | on | Show the Traders Marathon section |
@@ -236,7 +278,8 @@ node scripts/newsletter-worker.mjs --preview=trades --test-to=you@example.com
 node scripts/newsletter-worker.mjs --once
 ```
 
-- **On the live site:** press **Build next edition now**, check the preview email, then press **Send test**.
+- **On the live site:** press **Build next edition now**, check the preview email, then press **Send test** and send
+  it to your own address. To try the newsletters without waiting, build an earlier trade-results edition.
 - **Hand-made designs:** the original designs are in `newsletters/2026-12-21-weekly-edge/`.
   `python scripts/newsletter_test.py FILE.html` checks and test-sends one. `--dry-run` writes a cleaned preview and
   sends nothing; `--check-login` only tests the SMTP login.
@@ -251,12 +294,13 @@ node scripts/newsletter-worker.mjs --once
 | Symptom | Likely cause |
 | --- | --- |
 | No preview email | No preview address (`newsletter.preview_emails` or `RECIPIENT_EMAIL`), SMTP not set, or the worker is offline. Check Spaceship → Incidents |
-| Week ahead **Failed** with a Forex Factory error | The calendar hasn't switched to the new week yet (Sunday about 10:30 IST), or the feed is rate-limiting. It retries every 15 minutes. Don't fetch the feed repeatedly by hand |
+| Week ahead **Failed** with a Forex Factory error | The calendar hasn't switched to the new week yet (Sunday about 10:30 IST), or the feed is rate-limiting. It retries every 15 minutes. Don't fetch the feed repeatedly by hand. *"…can't be built any more"* means the feed has moved on to a later week |
 | Notes such as *"GOLD Indicator: the trade record reports a sync error (…)"* | That channel's Google Sheet couldn't sync, so its newer trades are missing from the record and from the email. Fix the sheet |
-| Trade results **Skipped** | No verified trades in that 7-day window |
+| Trade results **Skipped** | No verified trades in that week |
 | *"AI commentary is off …"* or *"AI … mentioned numbers not in the sources"* | No AI key, or the AI made up a figure. Standard text was used for that part |
 | Stuck on **Sending** | It is waiting for the daily limit, or SMTP is paused after an error. The worker panel and Incidents say which |
 | *Missed its send time* | The worker wasn't running at the send time. Press **Send now** or **Cancel** |
+| *Earlier edition: sent only with Send now* | It was built for a week that has gone by. Press **Send now** to send it, or **Cancel** |
 | Worker **Offline** | Not running in pm2. Start it as in [Setup](#setup) |
 
 Every email gets a unique Message-ID and a hidden reference, so Gmail doesn't fold repeated parts behind "…".
@@ -271,12 +315,13 @@ lib/newsletter/sources.mjs           Verified trades, Forex Factory calendar, ne
 lib/newsletter/ai.mjs                Week-ahead commentary and its checks
 lib/newsletter/render.mjs            The email HTML (table-based, inline styles) and plain text
 lib/newsletter/build.mjs             Builds one edition; when an edition can be built
-lib/newsletter/mailer.mjs            SMTP sending (nodemailer), headers, error types
+lib/newsletter/mailer.mjs            SMTP sending (nodemailer), headers, error types, the preview banner
 lib/newsletter/recipients.mjs        Who gets it
 lib/newsletter/unsubscribe.mjs       Signed unsubscribe links
 lib/newsletter/time.mjs              IST dates and schedule maths
 lib/newsletter/admin.ts              Spaceship data and actions
 app/spaceship/(panel)/newsletter/    Spaceship pages (Editions, Settings) and their server actions
+components/spaceship/newsletter/     The Send test and Send now dialogs
 app/api/spaceship/newsletter/[id]/   Admin-only email preview
 app/(site)/newsletter/unsubscribe/   Public unsubscribe page
 app/api/newsletter/unsubscribe/      Unsubscribe endpoint (page button and one-click)
