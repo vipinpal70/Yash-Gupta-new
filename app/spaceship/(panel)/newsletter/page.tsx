@@ -4,7 +4,7 @@ import HintTip from "@/components/spaceship/HintTip";
 import { AdminPage, btnCls, Flash, Panel, Pill, StatTile, ViewOnly, type PillTone, type Search } from "@/components/spaceship/kit";
 import { requireAdminPage } from "@/lib/auth/admin";
 import { ago } from "@/lib/format";
-import { getOverview, getWorkerBeat, KIND_LABEL, listEditions, type Edition } from "@/lib/newsletter/admin";
+import { getOverview, getWorkerBeat, GRACE_HOURS, KIND_LABEL, listEditions, type Edition } from "@/lib/newsletter/admin";
 import { fmtRange, fmtWhen } from "@/lib/newsletter/time.mjs";
 import { can } from "@/lib/permissions";
 import { buildNextAction, cancelAction, rebuildAction, sendNowAction, sendTestAction } from "./actions";
@@ -130,6 +130,7 @@ export default async function NewsletterPage({ searchParams }: { searchParams: S
             {editions.map((e: Edition) => {
               const [text, tone] = STATUS[e.status] ?? [e.status, "muted" as PillTone];
               const off = e.status === "scheduled" && !enabled.has(e.kind) && !e.force_send;
+              const missed = e.status === "scheduled" && !e.force_send && !off && (utc(e.send_at)?.getTime() ?? 0) < Date.now() - GRACE_HOURS * 3_600_000;
               return (
                 <div key={e.id} className="grid gap-2 px-3.5 py-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
                   <div className="min-w-0">
@@ -138,6 +139,7 @@ export default async function NewsletterPage({ searchParams }: { searchParams: S
                       {e.period_start && e.period_end && <span className="text-muted">{fmtRange(e.period_start.slice(0, 10), e.period_end.slice(0, 10))}</span>}
                       <Pill text={text} tone={tone} />
                       {off && <Pill text="Newsletter off: won’t send" tone="warn" />}
+                      {missed && <Pill text={`Missed its send time by over ${GRACE_HOURS} h: Send now or Cancel`} tone="warn" />}
                     </div>
                     {e.subject && <div className="mt-0.5 truncate text-ink">{e.subject}</div>}
                     <div className="mt-0.5 text-[12px] text-muted">

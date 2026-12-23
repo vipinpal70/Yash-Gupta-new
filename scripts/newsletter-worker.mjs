@@ -369,13 +369,15 @@ async function pass() {
   }
 
   // Only newsletters switched on are sent, unless an admin pressed "Send now" (force_send). An edition already
-  // sending finishes even if its newsletter is switched off meanwhile (Cancel stops it).
+  // sending finishes even if its newsletter is switched off meanwhile (Cancel stops it). An edition more than
+  // GRACE_HOURS past its send time (the worker was stopped) isn't sent on its own, so a stale week ahead never goes
+  // out days late: Spaceship shows it as missed, and Send now still sends it.
   const on = Object.keys(KINDS).filter((k) => cfg[k].enabled);
   const [due] = await q(
     `SELECT id, kind, status, subject FROM newsletter_editions
-     WHERE send_at <= UTC_TIMESTAMP() AND (status = 'sending' OR (status = 'scheduled' AND (force_send = 1 OR kind IN (?))))
+     WHERE send_at <= UTC_TIMESTAMP() AND (status = 'sending' OR (status = 'scheduled' AND (force_send = 1 OR (kind IN (?) AND send_at > UTC_TIMESTAMP() - INTERVAL ? HOUR))))
      ORDER BY send_at, id LIMIT 1`,
-    [on.length ? on : ['-']],
+    [on.length ? on : ['-'], GRACE_HOURS],
   );
   if (!due) return false;
   await sendDue(due, cfg);

@@ -16,7 +16,7 @@ import { currentSlot } from "./time.mjs";
 
 export type Kind = keyof typeof KINDS;
 export const KIND_LABEL: Record<string, string> = Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, v.label]));
-const GRACE_HOURS = 6; // same as the worker
+export const GRACE_HOURS = 6; // same as the worker: a scheduled edition later than this isn't sent automatically
 
 export class NewsletterAdminError extends Error {}
 
