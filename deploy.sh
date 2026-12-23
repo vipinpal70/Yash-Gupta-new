@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 #
-# Deploys the website on the server: pull, install, build, restart under pm2, check it, restart the community bot
-# and the cashback worker, reload nginx.
+# Deploys the website on the server: pull, install, build, restart under pm2, check it, restart the community bot,
+# the cashback worker and the newsletter worker, reload nginx.
 #   ./deploy.sh
-#   BOT_NAME=<pm2 name> WORKER_NAME=<pm2 name> ./deploy.sh   # if the bot or worker uses another pm2 name
+#   BOT_NAME=<pm2 name> WORKER_NAME=<pm2 name> NEWSLETTER_NAME=<pm2 name> ./deploy.sh   # if one uses another pm2 name
 # Stops at the first step that fails. pm2 and nginx are only touched after a successful build.
 #
-# The bot and the worker are only restarted, never started: if one isn't in pm2, or pm2 runs it from another folder,
+# The bot and the workers are only restarted, never started: if one isn't in pm2, or pm2 runs it from another folder,
 # the script says so and leaves it alone. Starting a second copy would be worse than a warning: Telegram lets only
-# one copy of the bot read its updates, and two workers would both handle the same cashback.
+# one copy of the bot read its updates, two cashback workers would both handle the same cashback, and two newsletter
+# workers would both send the same edition.
 
 set -Eeuo pipefail
 
@@ -18,6 +19,7 @@ HEALTH_URL="http://127.0.0.1:${PORT}/"
 BOT_DIR="5x-traders-community-bot"
 BOT_NAME="${BOT_NAME:-5x-traders-community-bot}"          # pm2 names on the server
 WORKER_NAME="${WORKER_NAME:-yash-gupta-cashback-worker}"
+NEWSLETTER_NAME="${NEWSLETTER_NAME:-yash-gupta-newsletter-worker}"
 WARNINGS=()
 
 step() { printf '\n==> %s\n' "$*"; }
@@ -121,9 +123,10 @@ main() {
   echo "$HEALTH_URL is up."
   pm2 save
 
-  step "5/6 Restarting the community bot and the cashback worker"
+  step "5/6 Restarting the community bot, the cashback worker and the newsletter worker"
   restart_service "$BOT_NAME" "$BOT_DIR" "community bot" "pm2 start npm --name $BOT_NAME --cwd $PWD/$BOT_DIR -- start"
   restart_service "$WORKER_NAME" . "cashback worker" "pm2 start npm --name $WORKER_NAME --cwd $PWD -- run cashback:worker"
+  restart_service "$NEWSLETTER_NAME" . "newsletter worker" "pm2 start npm --name $NEWSLETTER_NAME --cwd $PWD -- run newsletter:worker"
 
   step "6/6 Reloading nginx"
   as_root nginx -t

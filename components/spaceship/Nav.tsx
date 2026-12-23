@@ -2,7 +2,7 @@
 
 import {
   Activity, BadgeCheck, Bot, CircleHelp, Inbox, LifeBuoy, ChartPie, ChevronRight, Clapperboard, Cog, ExternalLink, Globe, Handshake, LayoutGrid, ListVideo, LogOut,
-  KeyRound, LineChart, Menu, MessagesSquare, Percent, PiggyBank, Rocket, Send, ShieldAlert, Sparkles, TriangleAlert, UserCog, UserMinus, Users, Video, Wallet, X,
+  KeyRound, LineChart, Mail, Menu, MessagesSquare, Percent, PiggyBank, Rocket, Send, ShieldAlert, Sparkles, TriangleAlert, UserCog, UserMinus, Users, Video, Wallet, X,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -58,6 +58,15 @@ function entries(c: NavCounts, isSuper: boolean): Entry[] {
         { href: "/spaceship/cashback/payouts", label: "Payouts", icon: Wallet, badge: c.payouts },
         { href: "/spaceship/cashback/rules", label: "Commission rules", icon: Percent },
         { href: "/spaceship/cashback/settings", label: "Settings", icon: Cog },
+      ],
+    },
+    {
+      label: "Newsletter",
+      icon: Mail,
+      base: "/spaceship/newsletter",
+      items: [
+        { href: "/spaceship/newsletter", label: "Editions", icon: LayoutGrid, exact: true },
+        { href: "/spaceship/newsletter/settings", label: "Settings", icon: Cog },
       ],
     },
     { href: "/spaceship/indicators", label: "MTF indicators", icon: LineChart, badge: c.indicators },

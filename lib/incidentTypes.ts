@@ -2,13 +2,14 @@
 // The 5X Traders community bot (5x-traders-community-bot/) and the website's community joining write the
 // vip_bot ones; the source key stays "vip_bot" in the database.
 
-export type Source = "vip_bot" | "videos" | "cashback" | "indicators" | "support" | "website" | "spaceship" | "system";
+export type Source = "vip_bot" | "videos" | "cashback" | "newsletter" | "indicators" | "support" | "website" | "spaceship" | "system";
 export type Severity = "info" | "warning" | "error";
 
 export const SOURCES: Record<Source, string> = {
   vip_bot: "5X Traders",
   videos: "Exclusive videos",
   cashback: "Cashback",
+  newsletter: "Newsletter",
   indicators: "MTF indicators",
   support: "Support",
   website: "Website",
@@ -51,6 +52,10 @@ export const INCIDENT_TYPES = {
   cashback_sync_failed: { label: "Cashback sync failed", severity: "error", hint: "The worker couldn’t read an account’s trades from Elefin. The window is retried later, so nothing is lost." },
   cashback_worker_error: { label: "Cashback worker error", severity: "error", hint: "A cashback worker cycle crashed. Check the worker (pm2 logs yash-cashback-worker)." },
   cashback_payout_error: { label: "Cashback payout error", severity: "error", hint: "A payout request or an approve / reject failed on the server." },
+  // Newsletter (scripts/newsletter-worker.mjs)
+  newsletter_build_failed: { label: "Newsletter build failed", severity: "error", hint: "A newsletter couldn’t be built (trade record, Forex Factory or news feeds unreachable or not ready). The worker retries every 15 minutes until the send time passes." },
+  newsletter_send_failed: { label: "Newsletter send failed", severity: "error", hint: "Sending through the SMTP mailbox failed (login, sending limit or network). Sending pauses for 15 minutes and resumes where it stopped." },
+  newsletter_worker_error: { label: "Newsletter worker error", severity: "error", hint: "A newsletter worker pass crashed. Check pm2 logs yash-gupta-newsletter-worker." },
   // Website
   site_error: { label: "Website error", severity: "error", hint: "A page or API on the website failed." },
 } as const satisfies Record<string, { label: string; severity: Severity; hint: string }>;

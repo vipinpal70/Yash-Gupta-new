@@ -29,6 +29,9 @@ export const PERMISSIONS = [
   { id: "cashback.manage", group: "Cashback", label: "Manage cashback participants", hint: "Pause / resume, sync now, custom rates, balance corrections, commission rules" },
   { id: "cashback.payouts", group: "Cashback", label: "Approve cashback payouts", hint: "Mark payouts as paid or reject them (with or without refund)" },
   { id: "cashback.settings", group: "Cashback", label: "Edit cashback settings", hint: "Default rate, minimum payout, payout methods, INR rate, worker schedule" },
+  // Newsletter
+  { id: "newsletter.manage", group: "Newsletter", label: "Manage newsletters", hint: "Cancel, send now, rebuild and build previews of the weekly newsletters" },
+  { id: "newsletter.settings", group: "Newsletter", label: "Edit newsletter settings", hint: "Schedules, who gets previews, daily sending limit, Traders Marathon section" },
   // MTF indicators
   { id: "indicators.manage", group: "MTF indicators", label: "Handle indicator requests", hint: "Grant or reject TradingView access requests, mark access removed" },
   // Support

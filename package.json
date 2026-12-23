@@ -9,7 +9,8 @@
     "lint": "eslint",
     "db:migrate": "node scripts/migrate.mjs",
     "db:import-legacy": "node scripts/import-legacy.mjs",
-    "cashback:worker": "node scripts/cashback-worker.mjs"
+    "cashback:worker": "node scripts/cashback-worker.mjs",
+    "newsletter:worker": "node scripts/newsletter-worker.mjs"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
@@ -20,6 +21,7 @@
     "lucide-react": "^1.37.0",
     "mysql2": "^3.24.3",
     "next": "16.4.6",
+    "nodemailer": "^11.1.0",
     "openai": "^4.104.0",
     "qrcode": "^1.5.4",
     "react": "19.2.8",
@@ -32,6 +34,7 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.3",
     "@types/node": "^20",
+    "@types/nodemailer": "^8.0.2",
     "@types/qrcode": "^1.5.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",

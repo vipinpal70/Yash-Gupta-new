@@ -9,6 +9,7 @@ import { revokeMemberSessions } from "@/lib/member/session";
 import { parsePermissions, PERMISSION_IDS, type Permission } from "@/lib/permissions";
 import { setSettings } from "@/lib/settings";
 import { back, checked, intOf, str } from "@/lib/spaceship/actions";
+import { parseDay, parseTime } from "@/lib/newsletter/time.mjs";
 import { getMe } from "@/lib/telegram";
 
 /*
@@ -36,6 +37,10 @@ export async function saveSettingsForm(form: FormData) {
     if ((k.endsWith("_url") || k.endsWith(".api_base")) && !/^https?:\/\/[^\s]+$/i.test(v)) back(path, "err", "Links must start with https://");
     if (k === "site.public_url") values[k] = v.replace(/\/+$/, "");
     if (k.endsWith("from_email") && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) back(path, "err", "The From email isn’t a valid address");
+    if (/^newsletter\.\w+_day$/.test(k) && parseDay(v) === null) back(path, "err", "Days are sun, mon, tue, wed, thu, fri or sat");
+    if (/^newsletter\.\w+_time$/.test(k) && parseTime(v) === null) back(path, "err", "Times are 24-hour HH:MM in IST, e.g. 07:00");
+    if (k === "newsletter.marathon_next_batch" && !/^\d{4}-\d{2}-\d{2}$/.test(v)) back(path, "err", "The batch date must be YYYY-MM-DD, e.g. 2027-01-18");
+    if (k === "newsletter.preview_emails" && !v.split(/[\s,;]+/).filter(Boolean).every((x) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x))) back(path, "err", "Preview addresses must be emails separated by commas");
   }
   const changed = await setSettings(values, admin.username);
   if (changed.length) await logAdmin(admin, "settings_saved", `Changed ${changed.join(", ")}`, { target: "settings", details: { keys: changed } });
