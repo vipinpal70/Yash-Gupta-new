@@ -1,8 +1,8 @@
 "use client";
 
 import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "framer-motion";
-import { ChevronRight, Clapperboard, GraduationCap, Handshake, LineChart, LogIn, Menu, PiggyBank, Users, X, type LucideIcon } from "lucide-react";
-import { MENTORSHIP_URL } from "@/lib/links";
+import { BadgeCheck, ChevronRight, Clapperboard, GraduationCap, Handshake, LineChart, LogIn, Menu, PiggyBank, Users, X, type LucideIcon } from "lucide-react";
+import { isExternalUrl, MENTORSHIP_URL, VERIFIED_RESULTS_URL } from "@/lib/links";
 import Link from "next/link";
 import SectionLink from "./SectionLink";
 import { usePathname } from "next/navigation";
@@ -18,9 +18,15 @@ const ICONS: Record<string, LucideIcon> = {
   "/community": Users,
   "/#indicators": LineChart,
   "/exclusive": Clapperboard,
+  [VERIFIED_RESULTS_URL]: BadgeCheck,
   "/cashback": PiggyBank,
   "/partners": Handshake,
 };
+
+/** Props that open an off-site link in a new tab (without giving that page a handle on ours). */
+const newTab = (href: string) => (isExternalUrl(href) ? { target: "_blank", rel: "noopener noreferrer" } : {});
+/** Tells screen readers that the link opens a new tab. */
+const NewTabHint = ({ href }: { href: string }) => (isExternalUrl(href) ? <span className="sr-only"> (opens in a new tab)</span> : null);
 /** The signed-in member (the one website login), or null. */
 export type HeaderAccount = { name: string; initial: string } | null;
 
@@ -54,9 +60,10 @@ export default function Header({ links, announcement, account = null }: { links:
             {links.map((l) => {
               const active = isActive(l.href);
               return (
-                <SectionLink key={l.href} href={l.href} className="relative whitespace-nowrap rounded-full px-3 py-2 text-sm font-medium xl:px-4">
+                <SectionLink key={l.href} href={l.href} {...newTab(l.href)} className="relative whitespace-nowrap rounded-full px-3 py-2 text-sm font-medium xl:px-4">
                   {active && <motion.span layoutId="nav-pill" className="absolute inset-0 rounded-full bg-soft" transition={{ type: "spring", stiffness: 400, damping: 34 }} />}
                   <span className={cn("relative transition-colors", active ? "text-ink" : "text-muted hover:text-ink")}>{l.label}</span>
+                  <NewTabHint href={l.href} />
                 </SectionLink>
               );
             })}
@@ -96,9 +103,9 @@ export default function Header({ links, announcement, account = null }: { links:
               {links.map((l) => {
                 const Icon = ICONS[l.href];
                 return (
-                  <SectionLink key={l.href} href={l.href} onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-2xl px-3 py-2.5 font-semibold hover:bg-soft">
+                  <SectionLink key={l.href} href={l.href} {...newTab(l.href)} onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-2xl px-3 py-2.5 font-semibold hover:bg-soft">
                     <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent-ink">{Icon && <Icon className="size-4" aria-hidden />}</span>
-                    <span className="min-w-0 flex-1">{l.label}</span>
+                    <span className="min-w-0 flex-1">{l.label}<NewTabHint href={l.href} /></span>
                     <ChevronRight className="size-4 text-muted" />
                   </SectionLink>
                 );

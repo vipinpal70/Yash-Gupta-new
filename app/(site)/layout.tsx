@@ -1,7 +1,7 @@
 import Footer from "@/components/site/Footer";
 import Header, { type HeaderAccount, type NavLinkItem } from "@/components/site/Header";
 import SupportWidget from "@/components/support/SupportWidget";
-import { MENTORSHIP_URL } from "@/lib/links";
+import { MENTORSHIP_URL, VERIFIED_RESULTS_URL } from "@/lib/links";
 import { getMember } from "@/lib/member/session";
 import { personLabel } from "@/lib/people";
 import { getSiteSettings } from "@/lib/settings";
@@ -30,6 +30,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
     { href: "/community", label: "Community", sub: "5X Traders on Discord and Telegram" },
     { href: "/#indicators", label: "Indicators", sub: "BTC and Gold MTF tools" },
     ...(site.videosEnabled ? [{ href: "/exclusive", label: "Exclusive videos", sub: "The mentorship series on Telegram" }] : []),
+    { href: VERIFIED_RESULTS_URL, label: "Verified results", sub: "Verified record of each trade" },
     { href: "/cashback", label: "Cashback", sub: "Elefin commission, credited back to you" },
     { href: "/partners", label: "Partners", sub: "Brokers, prop firms and cashback" },
   ];
