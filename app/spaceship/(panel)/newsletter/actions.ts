@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAdminAction } from "@/lib/auth/admin";
-import { buildNext, buildPast, cancelEdition, NewsletterAdminError, rebuildEdition, sendNow, sendPreviewToSaved, sendTest } from "@/lib/newsletter/admin";
+import { buildNext, buildPast, cancelEdition, getWorkerBeat, NewsletterAdminError, rebuildEdition, retryFailed, scheduleSend, sendNow, sendPreviewToSaved, sendTest } from "@/lib/newsletter/admin";
+import { fmtWhen } from "@/lib/newsletter/time.mjs";
 import { back, intOf, str } from "@/lib/spaceship/actions";
 
 /* Server actions for Spaceship → Newsletter. Permissions are checked here; lib/newsletter/admin logs every change. */
@@ -50,12 +51,15 @@ export async function buildNextAction(form: FormData) {
 
 export async function buildPastAction(form: FormData) {
   const admin = await requireAdminAction("newsletter.manage");
-  await run("The worker will build it within a minute and email the preview. It isn’t sent to members unless you press Send now on it", () => buildPast(admin, str(form, "slot")));
+  await run("The worker will build it within a minute and email the preview. It isn’t sent to members unless you press Send on it", () => buildPast(admin, str(form, "slot")));
 }
 
-export async function sendNowDialogAction(_prev: DialogResult, form: FormData): Promise<DialogResult> {
+/** when "now", or "at" with a date and time in IST. */
+export async function sendDialogAction(_prev: DialogResult, form: FormData): Promise<DialogResult> {
   const admin = await requireAdminAction("newsletter.manage");
   return result(async () => {
+    if (str(form, "when") === "at") return `Scheduled: it goes out ${fmtWhen(await scheduleSend(admin, intOf(form, "id"), str(form, "at")))}.`;
+    if (str(form, "when") !== "now") throw new NewsletterAdminError("Choose when to send it.");
     await sendNow(admin, intOf(form, "id"));
     return "Sending started: the worker picks it up within a minute.";
   });
@@ -72,4 +76,25 @@ export async function sendTestDialogAction(_prev: DialogResult, form: FormData):
     }
     return `Test sent to ${(await sendTest(admin, id, str(form, "to"))).join(", ")}`;
   });
+}
+
+/** The Failed emails page: the button pressed says what to send again: "all" (of one edition), "selected" or one id. */
+export async function retryFailedAction(form: FormData) {
+  const admin = await requireAdminAction("newsletter.manage");
+  const what = str(form, "retry");
+  const edition = intOf(form, "edition");
+  const path = `${PATH}/failed?edition=${edition || "all"}`;
+  let msg = "";
+  try {
+    if (what === "all" && !edition) throw new NewsletterAdminError("Pick an edition first.");
+    const ids = (what === "selected" ? form.getAll("id") : [what]).map(Number).filter((n) => Number.isSafeInteger(n) && n > 0);
+    const r = await retryFailed(admin, what === "all" ? { edition } : { ids });
+    const beat = await getWorkerBeat();
+    const paused = beat.smtpPausedUntil && Date.parse(beat.smtpPausedUntil) > Date.now() ? beat.smtpPausedUntil : null;
+    const start = !beat.online ? "The worker is offline: they go out once it runs" : paused ? `Sending is paused until ${fmtWhen(new Date(paused))}, then they go out` : "The worker starts within a minute";
+    msg = `${r.queued} queued to send again. ${start}.${r.left ? ` ${r.left} can’t be sent again: see the list.` : ""}`;
+  } catch (e) {
+    back(path, "err", errText(e));
+  }
+  back(path, "ok", msg);
 }

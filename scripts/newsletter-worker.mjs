@@ -181,7 +181,7 @@ async function build(kind, at, cfg, s, reason) {
 
   let r;
   try {
-    r = await buildEdition(kind, at, cfg, { siteName: s['site.name'] || 'The Trader Circle' });
+    r = await buildEdition(kind, at, cfg);
   } catch (e) {
     const retry = !(e instanceof SourceError) || e.retry;
     const giveUp = !retry || Date.now() > at.getTime() + GRACE_HOURS * 3_600_000;
@@ -329,10 +329,15 @@ async function sendDue(e, cfg) {
   );
   await q('UPDATE newsletter_editions SET sent_count = ?, failed_count = ? WHERE id = ?', [Number(c.sent || 0), Number(c.failed || 0), e.id]);
   if (Number(c.queued || 0) === 0) {
-    const done = await q("UPDATE newsletter_editions SET status = 'sent', finished_at = UTC_TIMESTAMP() WHERE id = ? AND status = 'sending'", [e.id]);
+    // Checked again in the update: failed emails may have been queued again in Spaceship since the count.
+    const done = await q(
+      `UPDATE newsletter_editions SET status = 'sent', finished_at = UTC_TIMESTAMP()
+       WHERE id = ? AND status = 'sending' AND NOT EXISTS (SELECT 1 FROM newsletter_deliveries d WHERE d.edition_id = ? AND d.status = 'queued')`,
+      [e.id, e.id],
+    );
     if (!done.affectedRows) {
       await writeBeat({ state: 'idle', sending: null });
-      return; // cancelled meanwhile
+      return; // cancelled, or more queued, meanwhile
     }
     log(`Finished ${label}: ${c.sent || 0} sent, ${c.failed || 0} failed`);
     await activity('newsletter.sent', `${label} sent to ${c.sent || 0} members (${c.failed || 0} failed)`, null, `newsletter:${e.id}`);
@@ -367,14 +372,15 @@ async function pass() {
     if (KINDS[r.kind]) await build(r.kind, parseTime(r.scheduled_for), cfg, s, 'requested in Spaceship');
   }
 
-  // Only newsletters switched on are sent, unless an admin pressed "Send now" (force_send). An edition already
+  // Only newsletters switched on are sent, unless an admin sent them: "Send now" (force_send 1) or a time picked in
+  // Spaceship (force_send 2). An edition already
   // sending finishes even if its newsletter is switched off meanwhile (Cancel stops it). An edition more than
   // GRACE_HOURS past its send time (the worker was stopped) isn't sent on its own, so a stale week ahead never goes
-  // out days late: Spaceship shows it as missed, and Send now still sends it.
+  // out days late: Spaceship shows it as missed, and Send still sends it.
   const on = Object.keys(KINDS).filter((k) => cfg[k].enabled);
   const [due] = await q(
     `SELECT id, kind, status, subject FROM newsletter_editions
-     WHERE send_at <= UTC_TIMESTAMP() AND (status = 'sending' OR (status = 'scheduled' AND (force_send = 1 OR (kind IN (?) AND send_at > UTC_TIMESTAMP() - INTERVAL ? HOUR))))
+     WHERE send_at <= UTC_TIMESTAMP() AND (status = 'sending' OR (status = 'scheduled' AND (force_send = 1 OR ((force_send = 2 OR kind IN (?)) AND send_at > UTC_TIMESTAMP() - INTERVAL ? HOUR))))
      ORDER BY send_at, id LIMIT 1`,
     [on.length ? on : ['-'], GRACE_HOURS],
   );
@@ -440,7 +446,7 @@ async function preview() {
   const at = typeof args.at === 'string' ? new Date(args.at) : currentSlot(new Date(), cfg[PREVIEW].day, cfg[PREVIEW].time, GRACE_HOURS);
   if (!Number.isFinite(at.getTime())) throw new Error('--at must be a date and time, e.g. 2026-12-27T10:00+05:30');
   log(`Building ${KINDS[PREVIEW].label} for ${fmtWhen(at)}…`);
-  const r = await buildEdition(PREVIEW, at, cfg, { siteName: s['site.name'] || 'The Trader Circle' });
+  const r = await buildEdition(PREVIEW, at, cfg);
   for (const n of r.notes) log(`note: ${n}`);
   if (r.skip) {
     log(`Skipped: ${r.skip}`);

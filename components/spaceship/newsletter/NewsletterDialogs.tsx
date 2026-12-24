@@ -3,7 +3,7 @@
 import { CheckCircle2, CircleX, MailCheck, Send } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { sendNowDialogAction, sendTestDialogAction, type DialogResult } from "@/app/spaceship/(panel)/newsletter/actions";
+import { sendDialogAction, sendTestDialogAction, type DialogResult } from "@/app/spaceship/(panel)/newsletter/actions";
 import Dialog from "../Dialog";
 import { btnCls, Field, inputCls } from "../kit";
 
@@ -125,45 +125,83 @@ function SendTestBody({ id, scheduled, saved, sentToday, dailyLimit, maxAddresse
   );
 }
 
-/** `pastDue`: when it was for, if that is more than the grace hours ago (an earlier or missed edition). */
-export type SendNowTarget = { id: number; subject: string; recipients: number; pastDue: string | null; off: boolean };
+/**
+ * `pastDue`: when it was for, if that is more than the grace hours ago (an earlier or missed edition). `goesOut`: when
+ * it goes out as things stand, or null if it doesn't on its own. `suggest`: the time offered, "YYYY-MM-DDTHH:MM" IST.
+ */
+export type SendTarget = { id: number; subject: string; recipients: number; pastDue: string | null; off: boolean; goesOut: string | null; suggest: string };
 
-/** "Send now" asks first: it emails every recipient. */
-export function SendNowButton(p: SendNowTarget) {
+/** "Send": to every recipient, now or at a chosen time. */
+export function SendButton(p: SendTarget) {
   const d = useOpening();
   return (
     <>
-      <button type="button" onClick={d.show} className={rowBtn} title="Send to every recipient now">
-        <Send className="size-3.5" aria-hidden /> Send now
+      <button type="button" onClick={d.show} className={`${btnCls.primary} h-7 px-2 text-[12px]`} title="Send to every recipient, now or at a time you pick">
+        <Send className="size-3.5" aria-hidden /> Send…
       </button>
-      <Dialog open={d.open} title={`Send to ${p.recipients} member${p.recipients === 1 ? "" : "s"} now?`} sub={p.subject} onClose={d.close}>
-        <SendNowBody key={d.key} {...p} onClose={d.close} />
+      <Dialog open={d.open} title={`Send to ${p.recipients} member${p.recipients === 1 ? "" : "s"}`} sub={p.subject} onClose={d.close}>
+        <SendBody key={d.key} {...p} onClose={d.close} />
       </Dialog>
     </>
   );
 }
 
-function SendNowBody({ id, recipients, pastDue, off, onClose }: SendNowTarget & { onClose: () => void }) {
-  const [r, action, pending] = useActionState(sendNowDialogAction, {});
+const optionCls = "flex cursor-pointer items-start gap-2.5 rounded-md border border-line p-3 has-[:checked]:border-accent has-[:checked]:bg-white/5";
+
+function SendBody({ id, recipients, pastDue, off, goesOut, suggest, onClose }: SendTarget & { onClose: () => void }) {
+  const [r, action, pending] = useActionState(sendDialogAction, {});
+  const [mode, setMode] = useState<"now" | "at">("now");
+  const [at, setAt] = useState(suggest);
   return (
     <form action={action} className="grid gap-3">
       <input type="hidden" name="id" value={id} />
-      <div className="grid gap-1.5 text-[13px] text-zinc-300">
-        <p>
-          It goes to every member with an email who hasn’t unsubscribed: {recipients} now. Only Stop on the edition can halt it once it has started.
-        </p>
-        {pastDue && <p className="text-amber-200">It was for {pastDue}: members get it now, as written for that week.</p>}
-        {off && <p className="text-amber-200">This newsletter is switched off in Settings; Send now sends it anyway.</p>}
-        <p className="text-[12px] text-zinc-400">If the daily limit is reached, the rest go out as room frees up, usually the next day.</p>
-      </div>
+      <input type="hidden" name="when" value={mode} />
+      <p className="text-zinc-300">
+        It goes to every member with an email who can get newsletters: {recipients} now. {goesOut ? `As it stands, it goes out ${goesOut}.` : "As it stands, it isn’t sent on its own."}
+      </p>
+      {!r.ok && (
+        <fieldset className="grid gap-2">
+          <legend className="sr-only">When to send it</legend>
+          <label className={optionCls}>
+            <input type="radio" name="choice" checked={mode === "now"} onChange={() => setMode("now")} className="mt-0.5 accent-[#f97316]" />
+            <span>
+              <span className="block font-medium">Send now</span>
+              <span className="text-[12px] text-zinc-400">Starts within a minute. Once it has started, only Stop on the edition can halt it.</span>
+            </span>
+          </label>
+          <div className={optionCls}>
+            <input id={`send-at-${id}`} type="radio" name="choice" checked={mode === "at"} onChange={() => setMode("at")} className="mt-0.5 accent-[#f97316]" />
+            <div className="grid min-w-0 flex-1 gap-1.5">
+              <label htmlFor={`send-at-${id}`} className="cursor-pointer font-medium">
+                Send at a scheduled time
+              </label>
+              <input
+                type="datetime-local"
+                name="at"
+                aria-label="Date and time, IST"
+                value={at}
+                onChange={(e) => {
+                  setAt(e.target.value);
+                  setMode("at");
+                }}
+                className={`${inputCls} [color-scheme:dark]`}
+              />
+              <span className="text-[12px] text-zinc-400">Indian time (IST). You can change it or cancel until it goes out.</span>
+            </div>
+          </div>
+        </fieldset>
+      )}
+      {pastDue && <p className="text-amber-200">It was for {pastDue}: members get it as written for that week.</p>}
+      {off && <p className="text-amber-200">This newsletter is switched off in Settings; this edition is sent anyway.</p>}
+      <p className="text-[12px] text-zinc-400">If the daily limit is reached, the rest go out as room frees up, usually the next day.</p>
       <Result r={r} />
       <div className="flex justify-end gap-2 border-t border-line pt-3">
         <button type="button" onClick={onClose} className={btnCls.outline}>
           {r.ok ? "Close" : "Cancel"}
         </button>
         {!r.ok && (
-          <button type="submit" disabled={pending} className={`${btnCls.primary} disabled:opacity-50`}>
-            {pending ? "Starting…" : `Send to ${recipients}`}
+          <button type="submit" disabled={pending || (mode === "at" && !at)} className={`${btnCls.primary} disabled:opacity-50`}>
+            {pending ? "Saving…" : mode === "now" ? `Send to ${recipients} now` : "Schedule"}
           </button>
         )}
       </div>

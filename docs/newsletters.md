@@ -72,7 +72,7 @@ unsubscribe link. The Marathon batch date is hidden once it has passed.
 
    The worker then emails a **preview** to the preview addresses. A yellow banner says how many members it goes to,
    when, and any notes. For a newsletter that is switched off, or an [earlier edition](#earlier-editions), the
-   banner says instead that it goes out only with **Send now**.
+   banner says instead that it goes out only with **Send**.
 2. **Retry.** If the data isn't ready or a source is down, the edition is marked **Failed** and rebuilt every 15
    minutes until 6 hours after its send time. Each failure raises a *Newsletter build failed* incident.
 3. **Send.** At the send time the worker:
@@ -85,12 +85,14 @@ unsubscribe link. The Marathon batch date is hidden once it has passed.
 Safety rules:
 
 - Each email is marked sent before the next one goes, so restarting the worker never emails anyone twice.
-- A newsletter that is switched off is never built or sent automatically. **Build next edition now** and **Send now**
+- A newsletter that is switched off is never built or sent automatically. **Build next edition now** and **Send**
   still work for it.
 - If the worker was stopped and an edition is more than 6 hours past its send time, it is not sent automatically, so a
-  stale week ahead never arrives days late. Spaceship marks it *Missed its send time*: press **Send now** or **Cancel**.
-- **Send now** asks first, showing how many members it goes to.
-- **Rebuild** puts an edition back on its own send time, even if **Send now** was pressed before.
+  stale week ahead never arrives days late. Spaceship marks it *Missed its send time*: press **Send** or **Cancel**. This also
+  applies to a time picked in the Send dialog, but not to **Send now**.
+- **Send** asks first, showing how many members it goes to.
+- **Rebuild** puts an edition back on its own send time, even if **Send now** was pressed before. A later time picked
+  in the Send dialog is kept.
 - Members who unsubscribe after the snapshot are skipped. **Cancel** during a send skips everyone who hasn't had it yet.
 
 Edition statuses in Spaceship:
@@ -164,7 +166,7 @@ small change: an SMTP username separate from the From address.
 
 ### Newsletter → Editions (`/spaceship/newsletter`)
 
-- **Tiles:** recipients, newsletter emails sent in the last 24 hours against the daily limit, unsubscribed, editions.
+- **Tiles:** recipients, newsletter emails sent in the last 24 hours against the daily limit, unsubscribed, failed emails.
 - **Schedule:** per newsletter, whether it's on, the next send and when it will be built, and **Build next edition
   now**. That button builds it right away and emails the preview; it still sends at its usual time. Below them,
   **Build an earlier edition** (see [Earlier editions](#earlier-editions)).
@@ -177,7 +179,8 @@ small change: an SMTP username separate from the From address.
 | --- | --- | --- |
 | Preview | Built | Opens the email as members will see it |
 | Send test | Built (scheduled, sending, sent or cancelled) | Opens a dialog with two options (see [Test emails](#test-emails)) |
-| Send now | Scheduled | Asks first, then sends it now, even if the newsletter is switched off, missed its time or is an earlier edition |
+| Send… | Scheduled | Sends it to every recipient: **Send now**, or **Send at a scheduled time** (a date and time in IST, up to 30 days ahead). Works even if the newsletter is switched off, missed its time or is an earlier edition. Until it goes out, open it again to change the time |
+| N failed | Some emails failed | Opens [Failed emails](#failed-emails) for that edition |
 | Rebuild | Scheduled, failed, cancelled or skipped | Builds it again from fresh data and emails a new preview |
 | Cancel / Stop | Before or during sending | Nobody else gets it |
 
@@ -193,7 +196,7 @@ minute from that week's data and emails the preview.
 | Week ahead | Only the week now under way | Forex Factory's feed only holds the current week (New York time, Sunday to Saturday), so an older week's calendar can't be fetched. The news section uses the latest headlines |
 
 - An earlier edition is **never sent on its own**: its send time has passed. Spaceship marks it *Earlier edition: sent
-  only with Send now*, and its preview banner says the same. To send it to members, press **Send now** on it.
+  only if you press Send*, and its preview banner says the same. To send it to members, press **Send** on it.
 - A week already sent can't be picked. A week already built is built again from fresh data.
 - If the week ahead can no longer be built (the feed has moved on to the next week), it fails without retrying, with
   that reason.
@@ -212,6 +215,22 @@ The result shows in the dialog. Test emails are sent by the website at once, not
 mailbox, so they count toward GoDaddy's daily limit but not toward the newsletter's own count. The default limit of
 480 leaves room for them. The unsubscribe link in a test does nothing. Each test is recorded in the activity log.
 
+### Failed emails
+
+**Newsletter → Failed emails** (`/spaceship/newsletter/failed`) lists the members a newsletter couldn't be delivered to,
+with the reason, the mail server's answer and how many times it was tried. It opens on the newest edition with
+failures; pick another edition, or all of them, at the top.
+
+- **Retry** sends one again, **Retry ticked** the ones you tick, and **Retry all** every failed one of that edition. The
+  edition goes back to **Sending** and the worker sends them within a minute, with a fresh set of tries. Members who
+  already got it don't get it twice.
+- A retry goes to the member's **current** address. If the address was wrong, correct it first.
+- *Retrying on its own* means the worker hit an error but will try again by itself.
+- Some can't be sent again; the list says why: the edition was stopped, the member no longer gets newsletters, or
+  their new address is already on that edition's list.
+- Retries count toward the daily limit.
+- Only refusals at sending time are listed. A bounce email that arrives in the mailbox later isn't.
+
 ### Newsletter → Settings (`/spaceship/newsletter/settings`)
 
 | Setting | Default | What it does |
@@ -228,7 +247,7 @@ mailbox, so they count toward GoDaddy's daily limit but not toward the newslette
 | `newsletter.daily_limit` | `480` | Most newsletter emails in any 24 hours |
 | `newsletter.send_interval_seconds` | `3` | Pause between two emails |
 | `newsletter.verified_only` | on | Only send to verified emails |
-| `newsletter.from_name` | `The Trader Circle` | Sender name. The address is `SENDER_EMAIL` |
+| `newsletter.from_name` | `The Traders Circle By YG` | Sender name. The address is `SENDER_EMAIL` |
 | `newsletter.site_url` | empty | Website address for links and unsubscribe pages. Empty means `site.public_url`, else `https://thetradercircle.com` |
 
 **Permissions:** `newsletter.manage` (Editions actions) and `newsletter.settings` (Settings). Super admins have both.
@@ -300,8 +319,8 @@ node scripts/newsletter-worker.mjs --once
 | Trade results **Skipped** | No verified trades in that week |
 | *"AI commentary is off …"* or *"AI … mentioned numbers not in the sources"* | No AI key, or the AI made up a figure. Standard text was used for that part |
 | Stuck on **Sending** | It is waiting for the daily limit, or SMTP is paused after an error. The worker panel and Incidents say which |
-| *Missed its send time* | The worker wasn't running at the send time. Press **Send now** or **Cancel** |
-| *Earlier edition: sent only with Send now* | It was built for a week that has gone by. Press **Send now** to send it, or **Cancel** |
+| *Missed its send time* | The worker wasn't running at the send time. Press **Send** or **Cancel** |
+| *Earlier edition: sent only if you press Send* | It was built for a week that has gone by. Press **Send** to send it, or **Cancel** |
 | *535 Authentication Failed* | Wrong `SENDER_EMAIL` or `EMAIL_PASSWORD` on the server. A password with `#` must be in double quotes: Spaceship's setup checklist and the incident say so when it isn't. Fix `.env.local`, then restart the worker and the website (`./deploy.sh`). A preview that failed isn't resent on its own: use **Send test → Send preview** |
 | Worker **Offline** | Not running in pm2. Start it as in [Setup](#setup) |
 
@@ -322,8 +341,8 @@ lib/newsletter/recipients.mjs        Who gets it
 lib/newsletter/unsubscribe.mjs       Signed unsubscribe links
 lib/newsletter/time.mjs              IST dates and schedule maths
 lib/newsletter/admin.ts              Spaceship data and actions
-app/spaceship/(panel)/newsletter/    Spaceship pages (Editions, Settings) and their server actions
-components/spaceship/newsletter/     The Send test and Send now dialogs
+app/spaceship/(panel)/newsletter/    Spaceship pages (Editions, Failed emails, Settings) and their server actions
+components/spaceship/newsletter/     The Send test and Send dialogs
 app/api/spaceship/newsletter/[id]/   Admin-only email preview
 app/(site)/newsletter/unsubscribe/   Public unsubscribe page
 app/api/newsletter/unsubscribe/      Unsubscribe endpoint (page button and one-click)
