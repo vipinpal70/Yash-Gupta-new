@@ -152,7 +152,8 @@ When sending fails:
 | What happens | What the worker does |
 | --- | --- |
 | The mailbox refuses for its sending limit ("limit", "quota", "too many", "exceeded") | Pauses an hour. The member stays queued and is retried hourly for up to 30 hours. Raises a warning incident |
-| Login fails, or another SMTP or network error | Pauses 15 minutes and tries again, up to 5 times per member. Raises a *Newsletter send failed* incident |
+| Login fails (535) | Pauses 15 minutes and tries again. It doesn't count against members: they stay queued until the login works. Raises a *Newsletter send failed* incident |
+| Another SMTP or network error | Pauses 15 minutes and tries again, up to 5 times per member. Raises a *Newsletter send failed* incident |
 | Bad address, or the recipient's mailbox is full | Marks that member failed and carries on |
 
 If the list grows well past 480, use an email service built for bulk sending. For example, at the time of writing
@@ -239,7 +240,7 @@ mailbox, so they count toward GoDaddy's daily limit but not toward the newslette
 | Variable | Value |
 | --- | --- |
 | `SENDER_EMAIL` | The mailbox address. It is also the From address |
-| `EMAIL_PASSWORD` | The mailbox password |
+| `EMAIL_PASSWORD` | The mailbox password, in double quotes: `EMAIL_PASSWORD="…"`. Without quotes, everything from a `#` on is dropped and the login fails |
 | `SMTP_SERVER` | `smtpout.secureserver.net` |
 | `SMTP_PORT` | `465` (SSL) |
 | `RECIPIENT_EMAIL` | Default preview address (optional once `newsletter.preview_emails` is set) |
@@ -301,6 +302,7 @@ node scripts/newsletter-worker.mjs --once
 | Stuck on **Sending** | It is waiting for the daily limit, or SMTP is paused after an error. The worker panel and Incidents say which |
 | *Missed its send time* | The worker wasn't running at the send time. Press **Send now** or **Cancel** |
 | *Earlier edition: sent only with Send now* | It was built for a week that has gone by. Press **Send now** to send it, or **Cancel** |
+| *535 Authentication Failed* | Wrong `SENDER_EMAIL` or `EMAIL_PASSWORD` on the server. A password with `#` must be in double quotes: Spaceship's setup checklist and the incident say so when it isn't. Fix `.env.local`, then restart the worker and the website (`./deploy.sh`). A preview that failed isn't resent on its own: use **Send test → Send preview** |
 | Worker **Offline** | Not running in pm2. Start it as in [Setup](#setup) |
 
 Every email gets a unique Message-ID and a hidden reference, so Gmail doesn't fold repeated parts behind "…".

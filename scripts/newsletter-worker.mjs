@@ -18,7 +18,7 @@
 // within a minute. It writes `newsletter.worker_heartbeat` every minute, logs to activity_log (source
 // 'newsletter') and problems to incidents.
 
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import dotenv from 'dotenv';
@@ -26,7 +26,7 @@ import mysql from 'mysql2/promise';
 import { migrate } from '../lib/schema.mjs';
 import { buildEdition, buildTimeFor } from '../lib/newsletter/build.mjs';
 import { GRACE_HOURS, KINDS, newsletterConfig } from '../lib/newsletter/config.mjs';
-import { classifyError, createTransport, HERO_PATH, newRef, sendEmail, withPreviewBanner } from '../lib/newsletter/mailer.mjs';
+import { classifyError, createTransport, HERO_PATH, newRef, sendEmail, smtpEnvProblems, withPreviewBanner } from '../lib/newsletter/mailer.mjs';
 import { HERO_CID } from '../lib/newsletter/render.mjs';
 import { countRecipientsSql, recipientsSql } from '../lib/newsletter/recipients.mjs';
 import { SourceError } from '../lib/newsletter/sources.mjs';
@@ -35,6 +35,11 @@ import { unsubscribeLinks } from '../lib/newsletter/unsubscribe.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 for (const f of ['.env.local', '.env']) if (existsSync(resolve(ROOT, f))) dotenv.config({ path: resolve(ROOT, f), quiet: true });
+// SMTP settings read differently from how they look (a password with an unquoted #): named in login-failure incidents
+// and in the heartbeat, which Spaceship's setup checklist shows.
+const ENV_PROBLEMS = smtpEnvProblems(['.env.local', '.env'].filter((f) => existsSync(resolve(ROOT, f))).map((f) => ({ name: f, text: readFileSync(resolve(ROOT, f), 'utf8') })));
+// Incident reasons hold 255 characters: with the hint, the error before it is cut to 90.
+const withHint = (text, err, max) => (classifyError(err) === 'auth' && ENV_PROBLEMS.length ? `${text.slice(0, 90)}. ${ENV_PROBLEMS[0]}` : text.slice(0, max));
 
 const args = Object.fromEntries(
   process.argv.slice(2).map((a) => {
@@ -139,7 +144,7 @@ async function incident({ type, severity = 'error', reason, details = null }) {
 
 /* ------------------------------------------------------------------ heartbeat */
 
-const beat = { startedAt: new Date().toISOString(), state: 'starting', sending: null, error: null, smtpPausedUntil: null };
+const beat = { startedAt: new Date().toISOString(), state: 'starting', sending: null, error: null, smtpPausedUntil: null, envProblems: ENV_PROBLEMS };
 let beatWriting = Promise.resolve();
 
 function writeBeat(patch = {}) {
@@ -233,7 +238,7 @@ async function sendPreview(id, cfg) {
     log(`Preview sent to ${cfg.previewEmails.join(', ')}`);
   } catch (err) {
     log(`Preview failed: ${errText(err)}`);
-    await incident({ type: 'newsletter_send_failed', severity: 'warning', reason: `Preview email failed: ${errText(err).slice(0, 180)}`, details: { edition: id } });
+    await incident({ type: 'newsletter_send_failed', severity: 'warning', reason: `Preview email failed: ${withHint(errText(err), err, 180)}`, details: { edition: id } });
   }
 }
 
@@ -295,9 +300,11 @@ async function sendDue(e, cfg) {
           await q("UPDATE newsletter_deliveries SET status = 'failed', attempts = attempts + 1, error = ? WHERE id = ?", [msg, d.id]);
         } else {
           // The mailbox's daily cap (other mail from it counts too) resets within a day, so a limit error gets hourly
-          // retries for 30 hours before the member is marked failed; other errors get 5 tries.
+          // retries for 30 hours before the member is marked failed; other errors get 5 tries. A failed login is the
+          // mailbox's problem, not the member's: it doesn't count, and everyone stays queued until it's fixed.
           const maxTries = kind === 'limit' ? 30 : 5;
-          await q("UPDATE newsletter_deliveries SET status = IF(attempts + 1 >= ?, 'failed', 'queued'), attempts = attempts + 1, error = ? WHERE id = ?", [maxTries, msg, d.id]);
+          const step = kind === 'auth' ? 0 : 1;
+          await q("UPDATE newsletter_deliveries SET status = IF(attempts + ? >= ?, 'failed', 'queued'), attempts = attempts + ?, error = ? WHERE id = ?", [step, maxTries, step, msg, d.id]);
           const pauseMin = kind === 'limit' ? SMTP_LIMIT_PAUSE_MIN : SMTP_PAUSE_MIN;
           smtpPausedUntil = Date.now() + pauseMin * 60_000;
           await writeBeat({ smtpPausedUntil: new Date(smtpPausedUntil).toISOString(), error: `SMTP ${kind}: ${msg.slice(0, 200)}` });
@@ -305,7 +312,7 @@ async function sendDue(e, cfg) {
           await incident({
             type: 'newsletter_send_failed',
             severity: kind === 'limit' ? 'warning' : 'error',
-            reason: `SMTP ${kind === 'auth' ? 'login failed' : kind === 'limit' ? 'daily sending limit reached, retrying hourly' : 'error'}: ${msg.slice(0, 160)}`,
+            reason: `SMTP ${kind === 'auth' ? 'login failed' : kind === 'limit' ? 'daily sending limit reached, retrying hourly' : 'error'}: ${withHint(msg, err, 160)}`,
             details: { edition: e.id, error: msg },
           });
           break;
@@ -393,6 +400,7 @@ async function main() {
   const changes = await migrate(async (sql, params) => await q(sql, params));
   if (changes.length) log(`Database updated: ${changes.join(', ')}`);
   log('Newsletter worker started.');
+  for (const p of ENV_PROBLEMS) log(`Warning: ${p}`);
   await writeBeat({ state: 'idle' });
   process.on('SIGINT', () => shutdown('SIGINT'));
   process.on('SIGTERM', () => shutdown('SIGTERM'));

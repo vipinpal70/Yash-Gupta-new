@@ -80,7 +80,7 @@ Put them in `.env.local` at the repository root. The bot and the worker read the
 | `DEV_EMAIL` | no | `npm run dev` only: every email (sign-in codes included) goes to this inbox instead of the real recipient. On the live site use **dev email mode** in Spaceship instead. |
 | `BROKER_PROXY_URL` | no | Dev machines only: `http://user:pass@host:port` of the proxy on the VPS. Elefin, XM and CoinSwitch only answer the server's IP, so locally every broker request goes through it (`lib/brokerFetch.mjs`). Ignored in production; never set it on the VPS. |
 | `AIMLAPI_KEY` | no | Key for Ask AI and the newsletter commentary, if it isn't saved in Spaceship → Support → AI & settings |
-| `SENDER_EMAIL`, `EMAIL_PASSWORD`, `SMTP_SERVER`, `SMTP_PORT` | for newsletters | The SMTP mailbox the newsletters are sent from (GoDaddy: `smtpout.secureserver.net`, `465`). `SENDER_EMAIL` is also the From address |
+| `SENDER_EMAIL`, `EMAIL_PASSWORD`, `SMTP_SERVER`, `SMTP_PORT` | for newsletters | The SMTP mailbox the newsletters are sent from (GoDaddy: `smtpout.secureserver.net`, `465`). `SENDER_EMAIL` is also the From address. Put a password with `#` in double quotes |
 | `RECIPIENT_EMAIL` | no | Default address for newsletter previews, if none is set in Spaceship → Newsletter → Settings |
 | `SUPPORT_STORAGE_DIR` | no | Where support images are saved. Default `./storage/support` |
 | `COMMUNITY_BOT_TOKEN` | no | Bot only: overrides the community bot token saved in Spaceship |

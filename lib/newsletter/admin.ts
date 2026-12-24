@@ -4,7 +4,7 @@ import { logAdmin } from "../log";
 import { getSetting, getSettings } from "../settings";
 import { buildTimeFor, periodFor } from "./build.mjs";
 import { GRACE_HOURS, KINDS, newsletterConfig, parseAddresses } from "./config.mjs";
-import { createTransport, newRef, sendEmail, withPreviewBanner } from "./mailer.mjs";
+import { classifyError, createTransport, newRef, sendEmail, withPreviewBanner } from "./mailer.mjs";
 import { countRecipientsSql } from "./recipients.mjs";
 import { tradeWindowFor, weekStartFor } from "./sources.mjs";
 import { addDays, currentSlot, dayOfWeek, fmtDay, fmtRange, istDate } from "./time.mjs";
@@ -56,7 +56,8 @@ export const listEditions = (limit = 40) =>
 
 export const getEditionHtml = (id: number) => one<{ id: number; subject: string | null; html: string | null }>("SELECT id, subject, html FROM newsletter_editions WHERE id = ?", [id]);
 
-export type WorkerBeat = { at: string | null; online: boolean; state: string; error: string | null; smtpPausedUntil: string | null; sending: { edition: number; subject?: string; waitingFor?: string } | null };
+/** envProblems: SMTP settings in the server's .env files read differently from how they look (from the worker). */
+export type WorkerBeat = { at: string | null; online: boolean; state: string; error: string | null; smtpPausedUntil: string | null; sending: { edition: number; subject?: string; waitingFor?: string } | null; envProblems: string[] };
 
 export async function getWorkerBeat(): Promise<WorkerBeat> {
   const raw = parseJson<Partial<WorkerBeat> & { at?: string } | null>(await getSetting("newsletter.worker_heartbeat").catch(() => ""), null);
@@ -68,6 +69,7 @@ export async function getWorkerBeat(): Promise<WorkerBeat> {
     error: raw?.error ?? null,
     smtpPausedUntil: raw?.smtpPausedUntil ?? null,
     sending: raw?.sending ?? null,
+    envProblems: Array.isArray(raw?.envProblems) ? raw.envProblems.filter((x): x is string => typeof x === "string").slice(0, 4) : [],
   };
 }
 
@@ -255,7 +257,8 @@ async function deliver(cfg: ReturnType<typeof newsletterConfig>, list: string[],
       sent.push(to);
     }
   } catch (err) {
-    const why = `${(err as { response?: string }).response || (err as Error).message}`.slice(0, 200);
+    const hint = classifyError(err) === "auth" ? (await getWorkerBeat()).envProblems[0] : undefined;
+    const why = `${`${(err as { response?: string }).response || (err as Error).message}`.slice(0, 200)}${hint ? `. ${hint}` : ""}`;
     throw new NewsletterAdminError(sent.length ? `Sent to ${sent.join(", ")}, then failed: ${why}` : `Sending failed: ${why}`);
   } finally {
     transport.close();

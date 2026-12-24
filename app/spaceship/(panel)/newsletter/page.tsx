@@ -47,6 +47,7 @@ export default async function NewsletterPage({ searchParams }: { searchParams: S
 
   const setup: { ok: boolean; text: React.ReactNode }[] = [
     { ok: o.smtpReady, text: o.smtpReady ? <>SMTP mailbox: {o.smtpUser}</> : <>SMTP isn’t set up: add SENDER_EMAIL, EMAIL_PASSWORD, SMTP_SERVER and SMTP_PORT to the server’s .env</> },
+    ...beat.envProblems.map((p) => ({ ok: false, text: p })),
     { ok: o.unsubscribeReady, text: o.unsubscribeReady ? "Unsubscribe links are signed" : "SESSION_SECRET is missing on the server, so unsubscribe links can’t be made and nothing will send" },
     { ok: o.previewEmails.length > 0, text: o.previewEmails.length ? <>Previews go to {o.previewEmails.join(", ")}</> : <>No preview address: set one in <Link className="underline" href="/spaceship/newsletter/settings">Settings</Link></> },
     { ok: o.aiReady, text: o.aiReady ? <>AI commentary: {o.aiModel}</> : <>No AI key (Support → AI & settings), so the week ahead uses standard text</> },
