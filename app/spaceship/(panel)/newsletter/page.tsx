@@ -2,7 +2,7 @@ import { Ban, CalendarRange, Eye, Hammer, History, MailCheck, MailX, RefreshCw, 
 import Link from "next/link";
 import HintTip from "@/components/spaceship/HintTip";
 import { AdminPage, btnCls, Flash, inlineCls, Panel, Pill, StatTile, ViewOnly, type PillTone, type Search } from "@/components/spaceship/kit";
-import { SendButton, SendTestButton } from "@/components/spaceship/newsletter/NewsletterDialogs";
+import { SendButton, SendRestButton, SendTestButton } from "@/components/spaceship/newsletter/NewsletterDialogs";
 import Select from "@/components/spaceship/Select";
 import { requireAdminPage } from "@/lib/auth/admin";
 import { ago } from "@/lib/format";
@@ -173,6 +173,7 @@ export default async function NewsletterPage({ searchParams }: { searchParams: S
                       <span className="font-semibold">{KIND_LABEL[e.kind] ?? e.kind}</span>
                       {e.period_start && e.period_end && <span className="text-muted">{fmtRange(e.period_start.slice(0, 10), e.period_end.slice(0, 10))}</span>}
                       <Pill text={text} tone={tone} />
+                      {e.stopped_count > 0 && ["sent", "cancelled"].includes(e.status) && <Pill text={`Stopped: ${e.stopped_count} didn’t get it`} tone="warn" />}
                       {off && <Pill text="Newsletter off: won’t send" tone="warn" />}
                       {missed && <Pill text={`Missed its send time by over ${GRACE_HOURS} h: Send or Cancel`} tone="warn" />}
                       {earlier && <Pill text="Earlier edition: sent only if you press Send" tone="info" />}
@@ -202,11 +203,15 @@ export default async function NewsletterPage({ searchParams }: { searchParams: S
                             id={e.id}
                             subject={e.subject ?? ""}
                             recipients={o.recipients}
+                            already={e.sent_count}
                             pastDue={late ? when(e.scheduled_for) : null}
                             off={!enabled.has(e.kind)}
                             goesOut={late || off ? null : when(e.send_at)}
                             suggest={istDateTime(sendAt > now ? new Date(sendAt) : new Date(Math.ceil((now + 3_600_000) / 900_000) * 900_000))}
                           />
+                        )}
+                        {e.stopped_count > 0 && e.subject && ["sent", "cancelled"].includes(e.status) && (
+                          <SendRestButton id={e.id} subject={e.subject} left={e.stopped_count} already={e.sent_count} room={Math.max(0, o.dailyLimit - o.sentToday)} />
                         )}
                         {e.failed_count > 0 && (
                           <Link href={`/spaceship/newsletter/failed?edition=${e.id}`} className={`${btnCls.danger} h-7 px-2 text-[12px]`} title="See who didn’t get it, and send it to them again">

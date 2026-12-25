@@ -93,7 +93,10 @@ Safety rules:
 - **Send** asks first, showing how many members it goes to.
 - **Rebuild** puts an edition back on its own send time, even if **Send now** was pressed before. A later time picked
   in the Send dialog is kept.
-- Members who unsubscribe after the snapshot are skipped. **Cancel** during a send skips everyone who hasn't had it yet.
+- Members who unsubscribe after the snapshot are skipped. **Stop** during a send skips everyone who
+  hasn't had it yet.
+- After a **Stop**, two buttons reach the rest: **Send to the other N** sends the edition as it is, and **Rebuild** then
+  **Send** sends the rebuilt one. Either way, members who already got it don't get it again.
 
 Edition statuses in Spaceship:
 
@@ -149,10 +152,14 @@ The newsletters are sent from a GoDaddy Professional Email mailbox (`smtpout.sec
   - Keep the two send times more than a day apart, or one newsletter's members wait for the other's.
   - If fewer than 480 members have a verified email, nobody is late.
 
+GoDaddy also refuses more after about 25 emails in one SMTP session (*452 … too many messages sent in a single session*).
+The worker opens a new session every 20 emails, so this shouldn't come up.
+
 When sending fails:
 
 | What happens | What the worker does |
 | --- | --- |
+| The mailbox refuses more in this session ("single session", "new session") | Reconnects after 5 seconds and sends that email again. If it is refused again, treats it as the sending limit |
 | The mailbox refuses for its sending limit ("limit", "quota", "too many", "exceeded") | Pauses an hour. The member stays queued and is retried hourly for up to 30 hours. Raises a warning incident |
 | Login fails (535) | Pauses 15 minutes and tries again. It doesn't count against members: they stay queued until the login works. Raises a *Newsletter send failed* incident |
 | Another SMTP or network error | Pauses 15 minutes and tries again, up to 5 times per member. Raises a *Newsletter send failed* incident |
@@ -182,7 +189,8 @@ small change: an SMTP username separate from the From address.
 | Send… | Scheduled | Sends it to every recipient: **Send now**, or **Send at a scheduled time** (a date and time in IST, up to 30 days ahead). Works even if the newsletter is switched off, missed its time or is an earlier edition. Until it goes out, open it again to change the time |
 | N failed | Some emails failed | Opens [Failed emails](#failed-emails) for that edition |
 | Rebuild | Scheduled, failed, cancelled or skipped | Builds it again from fresh data and emails a new preview |
-| Cancel / Stop | Before or during sending | Nobody else gets it |
+| Cancel / Stop | Before or during sending | Nobody else gets it, until you press **Send to the other N** or rebuild and send it |
+| Send to the other N | Stopped part-way | Sends it to the members the stop left out, under the daily limit |
 
 ### Earlier editions
 
@@ -318,7 +326,8 @@ node scripts/newsletter-worker.mjs --once
 | Notes such as *"GOLD Indicator: the trade record reports a sync error (…)"* | That channel's Google Sheet couldn't sync, so its newer trades are missing from the record and from the email. Fix the sheet |
 | Trade results **Skipped** | No verified trades in that week |
 | *"AI commentary is off …"* or *"AI … mentioned numbers not in the sources"* | No AI key, or the AI made up a figure. Standard text was used for that part |
-| Stuck on **Sending** | It is waiting for the daily limit, or SMTP is paused after an error. The worker panel and Incidents say which |
+| Stuck on **Sending** | It is waiting for the daily limit, or SMTP is paused after an error. The worker panel and Incidents say which. Leave it: it carries on by itself. **Stop** is only for ending the send |
+| *Stopped: N didn't get it* | Someone pressed **Stop** part-way. Press **Send to the other N** |
 | *Missed its send time* | The worker wasn't running at the send time. Press **Send** or **Cancel** |
 | *Earlier edition: sent only if you press Send* | It was built for a week that has gone by. Press **Send** to send it, or **Cancel** |
 | *535 Authentication Failed* | Wrong `SENDER_EMAIL` or `EMAIL_PASSWORD` on the server. A password with `#` must be in double quotes: Spaceship's setup checklist and the incident say so when it isn't. Fix `.env.local`, then restart the worker and the website (`./deploy.sh`). A preview that failed isn't resent on its own: use **Send test → Send preview** |

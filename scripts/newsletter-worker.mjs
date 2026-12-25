@@ -28,7 +28,7 @@ import { buildEdition, buildTimeFor } from '../lib/newsletter/build.mjs';
 import { GRACE_HOURS, KINDS, newsletterConfig } from '../lib/newsletter/config.mjs';
 import { classifyError, createTransport, HERO_PATH, newRef, sendEmail, smtpEnvProblems, withPreviewBanner } from '../lib/newsletter/mailer.mjs';
 import { HERO_CID } from '../lib/newsletter/render.mjs';
-import { countRecipientsSql, recipientsSql } from '../lib/newsletter/recipients.mjs';
+import { countRecipientsSql, recipientsSql, requeueStoppedSql, STOPPED } from '../lib/newsletter/recipients.mjs';
 import { SourceError } from '../lib/newsletter/sources.mjs';
 import { currentSlot, fmtWhen } from '../lib/newsletter/time.mjs';
 import { unsubscribeLinks } from '../lib/newsletter/unsubscribe.mjs';
@@ -256,6 +256,26 @@ function getTransport(cfg) {
   return transport;
 }
 
+function resetTransport() {
+  transport?.close();
+  transport = null;
+}
+
+const SESSION_WAIT_MS = 5000;
+
+/** Sends one email; if the server refuses more in this SMTP session, reconnects and tries it once more. */
+async function sendReconnecting(cfg, m) {
+  try {
+    return await sendEmail(getTransport(cfg), m);
+  } catch (err) {
+    if (classifyError(err) !== 'session') throw err;
+    log(`SMTP session limit, reconnecting: ${errText(err)}`);
+    resetTransport();
+    await sleep(SESSION_WAIT_MS);
+    return await sendEmail(getTransport(cfg), m);
+  }
+}
+
 let smtpPausedUntil = 0;
 
 async function sendDue(e, cfg) {
@@ -264,10 +284,12 @@ async function sendDue(e, cfg) {
 
   if (e.status === 'scheduled') {
     // Random order: when the daily limit holds some members back to the next day, it isn't always the same ones.
+    // An edition stopped part-way and built again: those the Stop left out are queued again.
+    const again = await q(requeueStoppedSql(cfg), [STOPPED, e.id]);
     const snap = await q(`INSERT IGNORE INTO newsletter_deliveries (edition_id, person_id, email) SELECT ?, x.person_id, x.email FROM (${recipientsSql(cfg)}) x ORDER BY RAND()`, [e.id]);
     const [{ n }] = await q('SELECT COUNT(*) AS n FROM newsletter_deliveries WHERE edition_id = ?', [e.id]);
     await q("UPDATE newsletter_editions SET status = 'sending', started_at = UTC_TIMESTAMP(), recipients = ? WHERE id = ? AND status = 'scheduled'", [n, e.id]);
-    log(`Sending ${label} "${e.subject}" to ${n} recipients (${snap.affectedRows} queued)`);
+    log(`Sending ${label} "${e.subject}" to ${n} recipients (${snap.affectedRows + again.affectedRows} queued)`);
     await activity('newsletter.sending', `${label} started sending to ${n} members`, null, `newsletter:${e.id}`);
   }
 
@@ -280,7 +302,6 @@ async function sendDue(e, cfg) {
 
   if (batch.length) {
     const [full] = await q('SELECT html, text_body, subject FROM newsletter_editions WHERE id = ?', [e.id]);
-    const smtp = getTransport(cfg);
     const deadline = Date.now() + 50_000;
     for (const d of batch) {
       if (stopping || Date.now() > deadline) break;
@@ -291,10 +312,12 @@ async function sendDue(e, cfg) {
       const links = unsubscribeLinks(cfg.siteUrl, d.email);
       const ref = newRef(`nl${e.id}`);
       try {
-        const info = await sendEmail(smtp, { fromName: cfg.fromName, fromEmail: cfg.smtp.user, to: d.email, subject: full.subject, html: full.html, text: full.text_body, unsubscribeUrl: links.page, oneClickUrl: links.oneClick, ref });
+        const info = await sendReconnecting(cfg, { fromName: cfg.fromName, fromEmail: cfg.smtp.user, to: d.email, subject: full.subject, html: full.html, text: full.text_body, unsubscribeUrl: links.page, oneClickUrl: links.oneClick, ref });
         await q("UPDATE newsletter_deliveries SET status = 'sent', sent_at = UTC_TIMESTAMP(), attempts = attempts + 1, message_id = ?, error = NULL WHERE id = ?", [info.messageId?.slice(0, 191) ?? null, d.id]);
       } catch (err) {
-        const kind = classifyError(err);
+        // Refused again straight after reconnecting: treated as the mailbox's limit.
+        const kind = classifyError(err) === 'session' ? 'limit' : classifyError(err);
+        if (kind === 'limit') resetTransport();
         const msg = (err.response || `${err.responseCode ?? err.code ?? ''} ${err.message}`).trim().slice(0, 500); // an SMTP response already starts with its code
         if (kind === 'recipient') {
           await q("UPDATE newsletter_deliveries SET status = 'failed', attempts = attempts + 1, error = ? WHERE id = ?", [msg, d.id]);
@@ -324,7 +347,7 @@ async function sendDue(e, cfg) {
   }
 
   const [c] = await q(
-    `SELECT SUM(status = 'queued') AS queued, SUM(status = 'sent') AS sent, SUM(status = 'failed') AS failed FROM newsletter_deliveries WHERE edition_id = ?`,
+    `SELECT SUM(status = 'queued') AS queued, SUM(status = 'sent') AS sent, SUM(status = 'failed') AS failed, SUM(status = 'skipped') AS skipped FROM newsletter_deliveries WHERE edition_id = ?`,
     [e.id],
   );
   await q('UPDATE newsletter_editions SET sent_count = ?, failed_count = ? WHERE id = ?', [Number(c.sent || 0), Number(c.failed || 0), e.id]);
@@ -339,8 +362,8 @@ async function sendDue(e, cfg) {
       await writeBeat({ state: 'idle', sending: null });
       return; // cancelled, or more queued, meanwhile
     }
-    log(`Finished ${label}: ${c.sent || 0} sent, ${c.failed || 0} failed`);
-    await activity('newsletter.sent', `${label} sent to ${c.sent || 0} members (${c.failed || 0} failed)`, null, `newsletter:${e.id}`);
+    log(`Finished ${label}: ${c.sent || 0} sent, ${c.failed || 0} failed, ${c.skipped || 0} skipped`);
+    await activity('newsletter.sent', `${label} sent to ${c.sent || 0} members (${c.failed || 0} failed, ${c.skipped || 0} skipped)`, null, `newsletter:${e.id}`);
     await writeBeat({ state: 'idle', sending: null, error: null });
   } else if (room <= 0) {
     await writeBeat({ state: 'waiting', sending: { edition: e.id, waitingFor: 'daily limit' } });

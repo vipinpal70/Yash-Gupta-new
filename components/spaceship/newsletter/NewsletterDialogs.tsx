@@ -3,7 +3,7 @@
 import { CheckCircle2, CircleX, MailCheck, Send } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { sendDialogAction, sendTestDialogAction, type DialogResult } from "@/app/spaceship/(panel)/newsletter/actions";
+import { sendDialogAction, sendRestAction, sendTestDialogAction, type DialogResult } from "@/app/spaceship/(panel)/newsletter/actions";
 import Dialog from "../Dialog";
 import { btnCls, Field, inputCls } from "../kit";
 
@@ -126,10 +126,10 @@ function SendTestBody({ id, scheduled, saved, sentToday, dailyLimit, maxAddresse
 }
 
 /**
- * `pastDue`: when it was for, if that is more than the grace hours ago (an earlier or missed edition). `goesOut`: when
- * it goes out as things stand, or null if it doesn't on its own. `suggest`: the time offered, "YYYY-MM-DDTHH:MM" IST.
+ * `already`: how many got it before it was stopped and rebuilt. `pastDue`: when it was for, if that is more than the
+ * grace hours ago (an earlier or missed edition). `goesOut`: when it goes out as things stand, or null if it doesn't on its own. `suggest`: the time offered, "YYYY-MM-DDTHH:MM" IST.
  */
-export type SendTarget = { id: number; subject: string; recipients: number; pastDue: string | null; off: boolean; goesOut: string | null; suggest: string };
+export type SendTarget = { id: number; subject: string; recipients: number; already: number; pastDue: string | null; off: boolean; goesOut: string | null; suggest: string };
 
 /** "Send": to every recipient, now or at a chosen time. */
 export function SendButton(p: SendTarget) {
@@ -148,7 +148,7 @@ export function SendButton(p: SendTarget) {
 
 const optionCls = "flex cursor-pointer items-start gap-2.5 rounded-md border border-line p-3 has-[:checked]:border-accent has-[:checked]:bg-white/5";
 
-function SendBody({ id, recipients, pastDue, off, goesOut, suggest, onClose }: SendTarget & { onClose: () => void }) {
+function SendBody({ id, recipients, already, pastDue, off, goesOut, suggest, onClose }: SendTarget & { onClose: () => void }) {
   const [r, action, pending] = useActionState(sendDialogAction, {});
   const [mode, setMode] = useState<"now" | "at">("now");
   const [at, setAt] = useState(suggest);
@@ -191,6 +191,7 @@ function SendBody({ id, recipients, pastDue, off, goesOut, suggest, onClose }: S
           </div>
         </fieldset>
       )}
+      {already > 0 && <p className="text-amber-200">{already} got this edition before it was stopped. They don’t get it again, even if it was rebuilt.</p>}
       {pastDue && <p className="text-amber-200">It was for {pastDue}: members get it as written for that week.</p>}
       {off && <p className="text-amber-200">This newsletter is switched off in Settings; this edition is sent anyway.</p>}
       <p className="text-[12px] text-zinc-400">If the daily limit is reached, the rest go out as room frees up, usually the next day.</p>
@@ -204,6 +205,51 @@ function SendBody({ id, recipients, pastDue, off, goesOut, suggest, onClose }: S
             {pending ? "Saving…" : mode === "now" ? `Send to ${recipients} now` : "Schedule"}
           </button>
         )}
+      </div>
+    </form>
+  );
+}
+
+/** `left`: members a Stop left out. `already`: those who got it. `room`: emails left in the daily limit now. */
+export type RestTarget = { id: number; subject: string; left: number; already: number; room: number };
+
+/** "Send to the other N": finishes an edition that was stopped part-way. */
+export function SendRestButton(p: RestTarget) {
+  const d = useOpening();
+  return (
+    <>
+      <button type="button" onClick={d.show} className={`${btnCls.primary} h-7 px-2 text-[12px]`} title="Send it to the members it hadn’t reached when it was stopped">
+        <Send className="size-3.5" aria-hidden /> Send to the other {p.left}
+      </button>
+      <Dialog open={d.open} title={`Send to the other ${p.left} member${p.left === 1 ? "" : "s"}`} sub={p.subject} onClose={d.close}>
+        <SendRestBody key={d.key} {...p} onClose={d.close} />
+      </Dialog>
+    </>
+  );
+}
+
+function SendRestBody({ id, left, already, room, onClose }: RestTarget & { onClose: () => void }) {
+  const [r, action, pending] = useActionState(sendRestAction, {});
+  return (
+    <form action={action} className="grid gap-3">
+      <input type="hidden" name="id" value={id} />
+      <p className="text-zinc-300">
+        This edition was stopped before it reached {left} member{left === 1 ? "" : "s"}. They get it as it is now; the {already} who already have it don’t get it again.
+      </p>
+      {left > room && (
+        <p className="text-amber-200">
+          The daily limit leaves room for {room} now. The rest go out as room frees up, usually the next day.
+        </p>
+      )}
+      <p className="text-[12px] text-zinc-400">Anyone who has unsubscribed or been blocked since is left out.</p>
+      <Result r={r} />
+      <div className="flex justify-end gap-2 border-t border-line pt-3">
+        <button type="button" onClick={onClose} className={btnCls.outline}>
+          Cancel
+        </button>
+        <button type="submit" disabled={pending} className={`${btnCls.primary} disabled:opacity-50`}>
+          {pending ? "Starting…" : "Send now"}
+        </button>
       </div>
     </form>
   );

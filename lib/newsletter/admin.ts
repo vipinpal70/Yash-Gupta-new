@@ -5,7 +5,7 @@ import { getSetting, getSettings } from "../settings";
 import { buildTimeFor, periodFor } from "./build.mjs";
 import { GRACE_HOURS, KINDS, newsletterConfig, parseAddresses } from "./config.mjs";
 import { classifyError, createTransport, newRef, sendEmail, withPreviewBanner } from "./mailer.mjs";
-import { countRecipientsSql, recipientsSql } from "./recipients.mjs";
+import { countRecipientsSql, recipientsSql, requeueStoppedSql, STOPPED } from "./recipients.mjs";
 import { tradeWindowFor, weekStartFor } from "./sources.mjs";
 import { addDays, currentSlot, dayOfWeek, fmtDay, fmtRange, fmtWhen, fromIst, istDate } from "./time.mjs";
 
@@ -44,14 +44,16 @@ export type Edition = {
   finished_at: string | null;
   changed_by: string | null;
   force_send: number;
+  stopped_count: number; // members a Stop left without it
 };
 
 export const listEditions = (limit = 40) =>
   rows<Edition>(
     `SELECT id, kind, scheduled_for, send_at, status, period_start, period_end, subject, notes, error, build_attempts, next_build_at, built_at,
-            preview_sent_at, recipients, sent_count, failed_count, started_at, finished_at, changed_by, force_send
+            preview_sent_at, recipients, sent_count, failed_count, started_at, finished_at, changed_by, force_send,
+            (SELECT COUNT(*) FROM newsletter_deliveries d WHERE d.edition_id = newsletter_editions.id AND d.status = 'skipped' AND d.error = ?) AS stopped_count
      FROM newsletter_editions ORDER BY scheduled_for DESC, id DESC LIMIT ?`,
-    [limit],
+    [STOPPED, limit],
   );
 
 export const getEditionHtml = (id: number) => one<{ id: number; subject: string | null; html: string | null }>("SELECT id, subject, html FROM newsletter_editions WHERE id = ?", [id]);
@@ -121,7 +123,7 @@ export async function cancelEdition(admin: { username: string }, id: number) {
   const e = await edition(id);
   if (!["building", "scheduled", "failed", "rebuild", "sending"].includes(e.status)) throw new NewsletterAdminError(`It can’t be cancelled: it’s ${e.status}.`);
   await exec("UPDATE newsletter_editions SET status = 'cancelled', next_build_at = NULL, force_send = 0, changed_by = ? WHERE id = ?", [admin.username, id]);
-  if (e.status === "sending") await exec("UPDATE newsletter_deliveries SET status = 'skipped', error = 'Cancelled in Spaceship' WHERE edition_id = ? AND status = 'queued'", [id]);
+  await exec("UPDATE newsletter_deliveries SET status = 'skipped', error = ? WHERE edition_id = ? AND status = 'queued'", [STOPPED, id]);
   await logAdmin(admin, "newsletter_cancelled", `Cancelled ${label(e)}${e.status === "sending" ? " part-way through sending" : ""}`, { target: `newsletter:${id}` });
 }
 
@@ -132,6 +134,22 @@ export async function sendNow(admin: { username: string }, id: number) {
   const r = await exec("UPDATE newsletter_editions SET send_at = UTC_TIMESTAMP(), force_send = 1, changed_by = ? WHERE id = ? AND status = 'scheduled'", [admin.username, id]);
   if (!r.affectedRows) throw new NewsletterAdminError("It has just changed: reload the page and look again.");
   await logAdmin(admin, "newsletter_send_now", `Sent ${label(e)} now: ${e.subject ?? ""}`, { target: `newsletter:${id}` });
+}
+
+/**
+ * Sends an edition to the members a Stop left out, as it was last built. Those who got it already don't get it again,
+ * and those who can't get newsletters any more (unsubscribed, blocked) stay out.
+ */
+export async function sendToRest(admin: { username: string }, id: number) {
+  const e = await edition(id);
+  if (!["sent", "cancelled"].includes(e.status) || !e.subject) throw new NewsletterAdminError(`Only an edition that was stopped part-way can be finished (this one is ${stateOf(e.status)}).`);
+  // The deliveries first, then the edition: the worker only closes an edition that has nothing queued.
+  const queued = (await exec(requeueStoppedSql(newsletterConfig(await getSettings(), process.env)), [STOPPED, id])).affectedRows;
+  if (!queued) throw new NewsletterAdminError("Nobody is left to send it to.");
+  const r = await exec("UPDATE newsletter_editions SET status = 'sending', send_at = LEAST(send_at, UTC_TIMESTAMP()), finished_at = NULL, changed_by = ? WHERE id = ? AND status IN ('sent', 'cancelled')", [admin.username, id]);
+  if (!r.affectedRows) throw new NewsletterAdminError("It has just changed: reload the page and look again.");
+  await logAdmin(admin, "newsletter_send_rest", `Sending ${label(e)} to ${queued} member${queued === 1 ? "" : "s"} a stop had left out`, { target: `newsletter:${id}` });
+  return queued;
 }
 
 export const MAX_SCHEDULE_DAYS = 30;
@@ -345,7 +363,7 @@ const PROBLEM = "(d.status = 'failed' OR (d.status = 'queued' AND d.error IS NOT
 function reasonOf(error: string | null) {
   const kind = classifyError({ response: error ?? "", responseCode: Number(/^\d{3}/.exec(error ?? "")?.[0]) || undefined });
   if (kind === "recipient") return /full|\b[45]\.2\.2\b|^552/i.test(error ?? "") ? "Mailbox full" : "Address rejected";
-  return kind === "limit" ? "Sending limit" : kind === "auth" ? "Login failed" : "Connection or server error";
+  return kind === "limit" || kind === "session" ? "Sending limit" : kind === "auth" ? "Login failed" : "Connection or server error";
 }
 
 /** Editions with failed emails, newest first, for the filter. */

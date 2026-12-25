@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAdminAction } from "@/lib/auth/admin";
-import { buildNext, buildPast, cancelEdition, getWorkerBeat, NewsletterAdminError, rebuildEdition, retryFailed, scheduleSend, sendNow, sendPreviewToSaved, sendTest } from "@/lib/newsletter/admin";
+import { buildNext, buildPast, cancelEdition, getWorkerBeat, NewsletterAdminError, rebuildEdition, retryFailed, scheduleSend, sendNow, sendPreviewToSaved, sendTest, sendToRest } from "@/lib/newsletter/admin";
 import { fmtWhen } from "@/lib/newsletter/time.mjs";
 import { back, intOf, str } from "@/lib/spaceship/actions";
 
@@ -63,6 +63,18 @@ export async function sendDialogAction(_prev: DialogResult, form: FormData): Pro
     await sendNow(admin, intOf(form, "id"));
     return "Sending started: the worker picks it up within a minute.";
   });
+}
+
+/** To the members a Stop left out. Success shows on the page: the button, and its dialog, are gone by then. */
+export async function sendRestAction(_prev: DialogResult, form: FormData): Promise<DialogResult> {
+  const admin = await requireAdminAction("newsletter.manage");
+  let queued = 0;
+  try {
+    queued = await sendToRest(admin, intOf(form, "id"));
+  } catch (e) {
+    return { err: errText(e), at: Date.now() };
+  }
+  back(PATH, "ok", `${queued} queued: the worker picks them up within a minute.`);
 }
 
 /** mode "to": the typed addresses, exactly as members get it. mode "saved": the saved preview addresses. */
