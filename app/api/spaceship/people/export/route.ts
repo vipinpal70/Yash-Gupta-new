@@ -13,8 +13,8 @@ export async function GET(request: Request) {
   const q = sp.get("q")?.trim();
   if (q) {
     const like = `%${q}%`;
-    where.push("(p.full_name LIKE ? OR p.email LIKE ? OR p.phone LIKE ? OR p.telegram_username LIKE ? OR CAST(p.telegram_id AS CHAR) = ?)");
-    params.push(like, like, like, like, q);
+    where.push("(p.full_name LIKE ? OR p.email LIKE ? OR p.phone LIKE ? OR p.contact_phone LIKE ? OR p.telegram_username LIKE ? OR CAST(p.telegram_id AS CHAR) = ?)");
+    params.push(like, like, like, like, like, q);
   }
   const product = sp.get("product");
   if (product === "vip" || product === "videos") {
@@ -28,14 +28,14 @@ export async function GET(request: Request) {
   }
   if (sp.get("blocked") === "1") where.push("p.is_blocked = 1");
   const list = await rows<Record<string, unknown>>(
-    `SELECT p.id, p.full_name, p.phone, p.email, p.telegram_id, p.telegram_username, p.discord_user_id, p.discord_username, p.is_blocked, p.first_source, p.created_at,
+    `SELECT p.id, p.full_name, p.phone, p.contact_phone, p.email, p.telegram_id, p.telegram_username, p.discord_user_id, p.discord_username, p.is_blocked, p.first_source, p.created_at,
        (SELECT GROUP_CONCAT(CONCAT(b.broker, ':', b.account_ref) SEPARATOR ' | ') FROM broker_accounts b WHERE b.person_id = p.id) AS broker_accounts,
        (SELECT a.status FROM product_access a WHERE a.person_id = p.id AND a.product = 'vip') AS vip_status,
        (SELECT a.status FROM product_access a WHERE a.person_id = p.id AND a.product = 'videos') AS videos_status
      FROM people p ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY p.id DESC LIMIT 50000`,
     params,
   );
-  const head = ["id", "full_name", "phone", "email", "telegram_id", "telegram_username", "discord_user_id", "discord_username", "broker_accounts", "vip_status", "videos_status", "is_blocked", "first_source", "created_at"];
+  const head = ["id", "full_name", "phone", "contact_phone", "email", "telegram_id", "telegram_username", "discord_user_id", "discord_username", "broker_accounts", "vip_status", "videos_status", "is_blocked", "first_source", "created_at"];
   // Quote every cell; prefix formula-looking values so spreadsheets don't execute them.
   const cell = (v: unknown) => {
     let s = v == null ? "" : String(v);

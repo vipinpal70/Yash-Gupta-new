@@ -92,6 +92,14 @@ export function personLabel(p: Partial<Person> & { id: string | number }) {
   return p.full_name || tgName || (p.telegram_username ? `@${p.telegram_username}` : null) || p.email || `Person #${p.id}`;
 }
 
+type ProfileFields = Pick<Person, "full_name" | "phone" | "contact_phone">;
+
+/** The member's phone number: the one they typed on the website, else the one from the community bot or CoinSwitch. */
+export const profilePhone = (p: Pick<ProfileFields, "phone" | "contact_phone">) => p.contact_phone?.trim() || p.phone?.trim() || null;
+
+/** Name and phone number are both there. The website asks for them (ProfileGate) until they are. */
+export const profileComplete = (p: ProfileFields) => !!p.full_name?.trim() && !!profilePhone(p);
+
 export const getPerson = (id: number | string) => one<Person>("SELECT * FROM people WHERE id = ?", [id]);
 export const getPersonByTelegram = (telegramId: number | string) => one<Person>("SELECT * FROM people WHERE telegram_id = ?", [String(telegramId)]);
 

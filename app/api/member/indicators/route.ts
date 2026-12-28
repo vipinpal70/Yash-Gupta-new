@@ -5,6 +5,7 @@ import { logActivity } from "@/lib/log";
 import { handle } from "@/lib/member/checks";
 import { memberOverview } from "@/lib/member/overview";
 import { getMember } from "@/lib/member/session";
+import { profilePhone } from "@/lib/people";
 import { getSettings } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +31,7 @@ export const GET = handle(async () => {
     rejectReason: r?.reject_reason ?? null,
     removedReason: r?.removed_reason ?? null,
     name: p.full_name?.trim() || null,
-    phone: p.contact_phone?.trim() || null,
+    phone: profilePhone(p),
   });
 });
 
@@ -60,7 +61,8 @@ export const POST = handle(async (req: Request) => {
 
   // Contact details: keep what the profile has, fill in what's missing from the form.
   let name = p.full_name?.trim() || null;
-  let phone = p.contact_phone?.trim() || null;
+  const savedPhone = profilePhone(p);
+  let phone = savedPhone;
   if (!name) {
     name = cleanName(body.name);
     if (!name) return fail("Enter your name (2–80 characters).", 400, { field: "name" });
@@ -69,8 +71,8 @@ export const POST = handle(async (req: Request) => {
     phone = cleanPhone(body.phone);
     if (!phone) return fail("Enter a valid phone number, with the country code (for example +91 98765 43210).", 400, { field: "phone" });
   }
-  if (name !== (p.full_name?.trim() || null) || phone !== (p.contact_phone?.trim() || null)) {
-    await exec("UPDATE people SET full_name = ?, contact_phone = ? WHERE id = ?", [name, phone, p.id]);
+  if (name !== (p.full_name?.trim() || null) || phone !== savedPhone) {
+    await exec("UPDATE people SET full_name = ?, contact_phone = ? WHERE id = ?", [name, savedPhone ? p.contact_phone : phone, p.id]);
     await logActivity({ source: "website", action: "member.profile_updated", actorType: "user", personId: p.id, summary: "Added contact details while requesting indicator access", details: { name, phone }, ip });
   }
 

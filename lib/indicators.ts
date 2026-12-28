@@ -45,12 +45,22 @@ export async function indicatorAttention() {
   return { pending, removal, total: pending + removal };
 }
 
-/** A phone number as typed: digits with an optional leading +, spaces/dashes/brackets allowed. Null when invalid. */
+/**
+ * A typed phone number as +<country code><number>; spaces, dashes and brackets are dropped. A bare Indian mobile number
+ * (98765 43210, with or without a leading 0 or 91) gets +91; any other number needs its country code. Null when invalid.
+ */
 export function cleanPhone(v: unknown): string | null {
-  const s = String(v ?? "").trim().replace(/\s+/g, " ");
+  const s = String(v ?? "").trim();
   if (!/^\+?[\d\s\-()]{7,24}$/.test(s)) return null;
-  const digits = s.replace(/\D/g, "").length;
-  return digits >= 7 && digits <= 15 ? s : null;
+  let digits = s.replace(/\D/g, "");
+  if (!s.startsWith("+")) {
+    const indian = /^(?:0|91)?([6-9]\d{9})$/.exec(digits);
+    if (!indian) return null;
+    digits = `91${indian[1]}`;
+  }
+  if (!/^[1-9]\d{7,14}$/.test(digits)) return null;
+  if (digits.startsWith("91") && digits.length !== 12) return null;
+  return `+${digits}`;
 }
 
 /** A TradingView username (letters, digits, _ . -), without a leading @. Null when invalid. */

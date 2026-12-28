@@ -5,7 +5,7 @@ import { getCashbackConfig } from "../cashback/config";
 import { METHODS } from "../cashback/format";
 import { exec, one, rows, scalar } from "../db";
 import { logActivity, recordIncident } from "../log";
-import { personLabel, type Person } from "../people";
+import { personLabel, profilePhone, type Person } from "../people";
 import { MENTORSHIP_URL } from "../links";
 import { getPartners } from "../site";
 import { aiReady, getSupportConfig, systemPrompt, type SupportConfig } from "./config";
@@ -71,7 +71,7 @@ async function memberText(personId: string) {
   const name = { vip: "5X Traders community", videos: "Exclusive videos" } as Record<string, string>;
   return [
     `Name: ${p.full_name || personLabel(p)}`,
-    `Email: ${p.email || "not set"}. Profile phone: ${p.contact_phone ? "set" : "not set"}.`,
+    `Email: ${p.email || "not set"}. Profile phone: ${profilePhone(p) ? "set" : "not set"}.`,
     p.is_blocked ? `Blocked by the team${p.blocked_reason ? `: ${p.blocked_reason}` : ""}.` : null,
     `Telegram: ${p.telegram_id ? `connected${p.telegram_username ? ` (@${p.telegram_username})` : ""}` : "not connected"}. Video bot started: ${p.video_bot_started_at ? "yes" : "no"}. Discord: ${p.discord_user_id ? "connected" : "not connected"}.`,
     `Broker accounts: ${

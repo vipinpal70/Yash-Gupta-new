@@ -16,7 +16,7 @@ import { getIndicatorRequest } from "@/lib/indicators";
 import { loginConfig, telegramLoginReady, videoBotUsername } from "@/lib/member/config";
 import { memberOverview, type ProductView } from "@/lib/member/overview";
 import { getMember, memberSessions } from "@/lib/member/session";
-import { type Person } from "@/lib/people";
+import { profilePhone, type Person } from "@/lib/people";
 import { getSettings } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
@@ -171,11 +171,11 @@ export default async function AccountPage() {
 
           {/* ---------- profile ---------- */}
           <section id="profile" className="scroll-mt-32">
-            <SectionHead title="Profile" right={<EditProfile name={person.full_name} phone={person.contact_phone} />} />
+            <SectionHead title="Profile" right={<EditProfile name={person.full_name} phone={profilePhone(person)} />} />
             <div className={cn(panel, "overflow-hidden")}>
               <div className="divide-y divide-line">
                 <Line label="Name">{person.full_name || <span className="text-muted">Not set</span>}</Line>
-                <Line label="Phone number">{person.contact_phone || <span className="text-muted">Not set</span>}</Line>
+                <Line label="Phone number">{profilePhone(person) || <span className="text-muted">Not set</span>}</Line>
                 <Line label="Email">
                   {person.email ? (
                     <span className="flex min-w-0 items-center gap-2">

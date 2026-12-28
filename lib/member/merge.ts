@@ -29,6 +29,7 @@ export async function absorbPlaceholder(placeholderId: string, ownerId: string, 
     `UPDATE people o JOIN people x ON x.id = ?
        SET o.email = COALESCE(o.email, x.email), o.email_verified_at = COALESCE(o.email_verified_at, x.email_verified_at),
            o.phone = COALESCE(o.phone, x.phone), o.phone_verified_at = COALESCE(o.phone_verified_at, x.phone_verified_at),
+           o.contact_phone = COALESCE(o.contact_phone, x.contact_phone),
            o.full_name = COALESCE(o.full_name, x.full_name), o.country = COALESCE(o.country, x.country)
      WHERE o.id = ?`,
     [placeholderId, ownerId],

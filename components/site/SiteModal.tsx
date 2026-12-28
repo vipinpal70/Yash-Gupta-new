@@ -6,23 +6,25 @@ import { useEffect } from "react";
 import { createPortal } from "react-dom";
 
 /**
- * The website's modal: a bottom sheet on phones, a centred card from `sm` up. Esc, the ✕ and a click outside close it.
- * Shared by the indicator request and Edit profile.
+ * The website's modal: a bottom sheet on phones, a centred card from `sm` up. Esc, the ✕ and a click outside close it,
+ * unless `dismissible` is false (ProfileGate). Shared by the indicator request and Edit profile.
  */
 export default function SiteModal({
   open,
   onClose,
   title,
+  dismissible = true,
   children,
 }: {
   open: boolean;
-  onClose: () => void;
+  onClose?: () => void;
   title: string;
+  dismissible?: boolean;
   children: React.ReactNode;
 }) {
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && dismissible && onClose?.();
     document.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -30,7 +32,7 @@ export default function SiteModal({
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
     };
-  }, [open, onClose]);
+  }, [open, onClose, dismissible]);
 
   if (typeof document === "undefined") return null;
   return createPortal(
@@ -41,7 +43,7 @@ export default function SiteModal({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+          onMouseDown={(e) => e.target === e.currentTarget && dismissible && onClose?.()}
         >
           <motion.div
             role="dialog"
@@ -56,9 +58,11 @@ export default function SiteModal({
             <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-line sm:hidden" aria-hidden />
             <div className="mb-6 flex items-center justify-between gap-3">
               <h2 className="font-display text-[1.25rem] font-bold tracking-tight text-ink">{title}</h2>
-              <button type="button" onClick={onClose} aria-label="Close" className="grid size-9 place-items-center rounded-full text-muted transition-colors hover:bg-soft hover:text-ink">
-                <X className="size-5" />
-              </button>
+              {dismissible && (
+                <button type="button" onClick={onClose} aria-label="Close" className="grid size-9 place-items-center rounded-full text-muted transition-colors hover:bg-soft hover:text-ink">
+                  <X className="size-5" />
+                </button>
+              )}
             </div>
             {children}
           </motion.div>

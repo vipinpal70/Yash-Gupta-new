@@ -102,7 +102,8 @@ export function IndicatorAccessHost() {
     window.addEventListener(OPEN_EVENT, show);
     // Back from logging in through the modal: open it again and tidy the address bar.
     const url = new URL(window.location.href);
-    if (url.searchParams.get("request") === "indicators") {
+    // While ProfileGate asks for the name and phone, leave the address alone: it reloads the page once they're saved.
+    if (url.searchParams.get("request") === "indicators" && !document.querySelector("[data-profile-gate]")) {
       url.searchParams.delete("request");
       window.history.replaceState(null, "", url.pathname + url.search + url.hash);
       show();

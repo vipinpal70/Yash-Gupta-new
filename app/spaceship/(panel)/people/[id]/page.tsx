@@ -99,7 +99,8 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
         <Panel title="Identity">
           <dl className="-my-2 divide-y divide-line">
             <KV k="Name" v={p.full_name} />
-            <KV k="Phone" v={p.phone ? <>{p.phone} {p.phone_verified_at && <StatusPill status="verified" />}</> : null} />
+            <KV k="Phone" v={p.phone ? <>{p.phone} {p.phone_verified_at && <StatusPill status="verified" />}</> : p.contact_phone} />
+            {p.phone && p.contact_phone && p.contact_phone !== p.phone && <KV k="Contact phone" v={p.contact_phone} />}
             <KV k="Email" v={p.email ? <>{p.email} {p.email_verified_at && <StatusPill status="verified" />}</> : null} />
             <KV
               k="Telegram"

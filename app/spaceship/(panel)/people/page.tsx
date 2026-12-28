@@ -22,10 +22,10 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   if (sp.q) {
     const like = `%${sp.q.trim()}%`;
     where.push(
-      `(p.full_name LIKE ? OR p.email LIKE ? OR p.phone LIKE ? OR p.telegram_username LIKE ? OR CAST(p.telegram_id AS CHAR) = ? OR p.discord_user_id = ? OR p.discord_username LIKE ?
+      `(p.full_name LIKE ? OR p.email LIKE ? OR p.phone LIKE ? OR p.contact_phone LIKE ? OR p.telegram_username LIKE ? OR CAST(p.telegram_id AS CHAR) = ? OR p.discord_user_id = ? OR p.discord_username LIKE ?
         OR EXISTS (SELECT 1 FROM broker_accounts b WHERE b.person_id = p.id AND (b.account_ref LIKE ? OR b.email LIKE ?)))`,
     );
-    params.push(like, like, like, like, sp.q.trim(), sp.q.trim(), like, like, like);
+    params.push(like, like, like, like, like, sp.q.trim(), sp.q.trim(), like, like, like);
   }
   if (sp.product === "vip" || sp.product === "videos") {
     where.push("EXISTS (SELECT 1 FROM product_access a WHERE a.person_id = p.id AND a.product = ?)");
@@ -100,7 +100,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                     {p.is_blocked ? <span className="font-semibold text-loss">blocked</span> : null}
                   </span>
                 </Link>
-                <span className="min-w-0 truncate text-sm text-body">{[p.phone, p.email].filter(Boolean).join(" · ") || "–"}</span>
+                <span className="min-w-0 truncate text-sm text-body">{[p.phone || p.contact_phone, p.email].filter(Boolean).join(" · ") || "–"}</span>
                 <span className="truncate text-sm">{p.brokers ? p.brokers.split(",").map((b) => BROKERS[b as keyof typeof BROKERS] ?? b).join(", ") : "–"}</span>
                 <span>{p.vip_status ? <StatusPill status={p.vip_status} /> : <span className="text-muted">–</span>}</span>
                 <span>{p.videos_status ? <StatusPill status={p.videos_status} /> : <span className="text-muted">–</span>}</span>
