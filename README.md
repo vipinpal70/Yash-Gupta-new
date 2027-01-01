@@ -116,6 +116,7 @@ Everything else (API keys, tokens, texts, rules) lives in the `settings` table a
 - **Name and phone number are required.** A signed-in member without them gets a "Complete your profile" popup on every website page (except the policies and unsubscribe) until both are saved; it can't be closed, only filled in or logged out of. The phone is typed, not verified (`people.contact_phone`); a number already confirmed in the community bot or CoinSwitch (`people.phone`) counts too.
 - **My account** shows products, broker accounts, profile (name and phone, editable) and signed-in devices.
 - Everything is logged: user steps, system events and admin changes go to `activity_log`; problems go to `incidents` with the real API request and response.
+- **Incidents export.** Spaceship → Incidents → Excel / CSV downloads every incident matching the page's filters, with the person's contact details, the reason and the resolve / ignore note (`/api/spaceship/incidents/export`; needs the "Export people" permission).
 
 ### 5X Traders community
 

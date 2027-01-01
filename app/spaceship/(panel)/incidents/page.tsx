@@ -1,5 +1,6 @@
-import { Search as SearchIcon } from "lucide-react";
+import { Download, Search as SearchIcon } from "lucide-react";
 import Link from "next/link";
+import DateFilter from "@/components/spaceship/DateFilter";
 import IncidentActions from "@/components/spaceship/IncidentActions";
 import { AdminPage, Flash, Pill, StatusPill, ViewOnly, inlineCls, type PillTone, type Search } from "@/components/spaceship/kit";
 import Segmented from "@/components/spaceship/Segmented";
@@ -7,6 +8,7 @@ import Select from "@/components/spaceship/Select";
 import { requireAdminPage } from "@/lib/auth/admin";
 import { rows, scalar } from "@/lib/db";
 import { INCIDENT_TYPES, SOURCES, type Source } from "@/lib/incidentTypes";
+import { incidentQuery, incidentWhere, parseIncidentFilters } from "@/lib/incidents";
 import { can } from "@/lib/permissions";
 import { BROKERS } from "@/lib/people";
 
@@ -35,11 +37,9 @@ type Inc = {
   similar_ids: string | null;
 };
 
-const STATUSES = ["open", "resolved", "ignored"] as const;
-const SEVERITIES = ["info", "warning", "error"] as const;
 const tone = (severity: string): PillTone => (severity === "error" ? "bad" : severity === "info" ? "info" : "warn");
 const when = (v: string | null) =>
-  v ? new Date(v).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "—";
+  v ? new Date(`${v.replace(" ", "T")}Z`).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "—";
 
 function parse(s: string | null): Record<string, unknown> | string | null {
   if (!s) return null;
@@ -53,38 +53,15 @@ function parse(s: string | null): Record<string, unknown> | string | null {
 export default async function IncidentsPage({
   searchParams,
 }: {
-  searchParams: Promise<Awaited<Search> & { status?: string; source?: string; type?: string; severity?: string; page?: string }>;
+  searchParams: Promise<Awaited<Search> & { status?: string; source?: string; type?: string; severity?: string; from?: string; to?: string; page?: string }>;
 }) {
   const admin = await requireAdminPage();
   const sp = await searchParams;
-  const status = sp.status === "all" ? "all" : STATUSES.find((s) => s === sp.status) ?? "open";
-  const source = sp.source && sp.source in SOURCES ? (sp.source as Source) : "";
-  const type = sp.type && sp.type in INCIDENT_TYPES ? sp.type : "";
-  const severity = SEVERITIES.find((s) => s === sp.severity) ?? "";
+  const filters = parseIncidentFilters((k) => sp[k as keyof typeof sp]);
+  const { status, source, type, severity, from, to, q } = filters;
   const page = Math.max(1, Number(sp.page) || 1);
-  const q = (sp.q ?? "").trim().slice(0, 100);
-
-  const where: string[] = [];
-  const params: unknown[] = [];
-  if (status !== "all") (where.push("i.status = ?"), params.push(status));
-  if (source) (where.push("i.source = ?"), params.push(source));
-  if (type) (where.push("i.type = ?"), params.push(type));
-  if (severity) (where.push("i.severity = ?"), params.push(severity));
-  if (q) {
-    // Text: the incident's reason, type and details, and the person's name, email and @username.
-    // A number (or #number): the incident, person or Telegram ID. Type labels as shown on the page match too.
-    const like = (s: string) => `%${s.replace(/[!%_]/g, "!$&")}%`;
-    const conds = ["i.reason", "i.type", "i.details", "p.full_name", "p.email"].map((c) => `${c} LIKE ? ESCAPE '!'`);
-    params.push(...Array(conds.length).fill(like(q)));
-    conds.push("p.telegram_username LIKE ? ESCAPE '!'");
-    params.push(like(q.replace(/^@/, "")));
-    const id = q.replace(/^#/, "");
-    if (/^\d{1,20}$/.test(id)) (conds.push("i.id = ?", "i.person_id = ?", "i.telegram_id = ?"), params.push(id, id, id));
-    const labelled = Object.entries(INCIDENT_TYPES).filter(([, v]) => v.label.toLowerCase().includes(q.toLowerCase())).map(([k]) => k);
-    if (labelled.length) (conds.push(`i.type IN (${labelled.map(() => "?").join(", ")})`), params.push(...labelled));
-    where.push(`(${conds.join(" OR ")})`);
-  }
-  const w = where.length ? `WHERE ${where.join(" AND ")}` : "";
+  const { sql: w, params } = incidentWhere(filters);
+  const everyStatus = incidentWhere({ ...filters, status: "all" });
 
   const [total, list, counts] = await Promise.all([
     scalar(`SELECT COUNT(*) FROM incidents i LEFT JOIN people p ON p.id = i.person_id ${w}`, params),
@@ -97,22 +74,23 @@ export default async function IncidentsPage({
        ${w} ORDER BY i.last_seen_at DESC, i.id DESC LIMIT ? OFFSET ?`,
       [...params, PER_PAGE, (page - 1) * PER_PAGE],
     ),
-    rows<{ status: string; n: number }>("SELECT status, COUNT(*) AS n FROM incidents GROUP BY status"),
+    rows<{ status: string; n: number }>(`SELECT i.status, COUNT(*) AS n FROM incidents i LEFT JOIN people p ON p.id = i.person_id ${everyStatus.sql} GROUP BY i.status`, everyStatus.params),
   ]);
   const count = (s: string) => Number(counts.find((c) => c.status === s)?.n ?? 0);
   const editable = can(admin, "incidents.manage");
-  const query = { status, source, type, severity, q };
-  const path = `/spaceship/incidents?${new URLSearchParams(Object.entries({ ...query, page: page > 1 ? String(page) : "" }).filter(([, v]) => v) as [string, string][])}`;
+  const path = `/spaceship/incidents?${incidentQuery(filters, { page: page > 1 ? String(page) : "" })}`;
   const pages = Math.ceil(total / PER_PAGE);
-  const pageHref = (p: number) => `/spaceship/incidents?${new URLSearchParams(Object.entries({ ...query, page: String(p) }).filter(([, v]) => v) as [string, string][])}`;
+  const pageHref = (p: number) => `/spaceship/incidents?${incidentQuery(filters, { page: String(p) })}`;
   const pagerBtn = "h-7 rounded-md border border-line px-2.5 text-[12px] leading-[26px] text-ink hover:border-[#f97316]";
 
-  const tab = (value: string, label: string) => {
+  const filtered = !!(source || type || severity || from || to || q);
+
+  const tab = (value: typeof status, label: string) => {
     const active = status === value;
     return (
       <Link
         key={value}
-        href={`/spaceship/incidents?${new URLSearchParams({ status: value, ...(q ? { q } : {}) })}`}
+        href={`/spaceship/incidents?${incidentQuery({ ...filters, status: value })}`}
         className={`h-7 rounded-md px-2.5 text-[12.5px] leading-7 ${active ? "bg-[#1c1c1c] font-medium text-ink shadow-sm" : "text-muted hover:text-ink"}`}
       >
         {label}
@@ -122,7 +100,27 @@ export default async function IncidentsPage({
   };
 
   return (
-    <AdminPage title="Incidents" sub="Problems from every product, to resolve or ignore. Repeats are counted, not duplicated.">
+    <AdminPage
+      title="Incidents"
+      sub="Problems from every product, to resolve or ignore. Repeats are counted, not duplicated."
+      actions={
+        can(admin, "people.export") &&
+        total > 0 && (
+          <div className="flex items-center gap-2">
+            {(["xlsx", "csv"] as const).map((format) => (
+              <a
+                key={format}
+                href={`/api/spaceship/incidents/export?${incidentQuery(filters, { format })}`}
+                title={`Download ${total === 1 ? "this incident" : `all ${total.toLocaleString("en-US")} incidents`} in this list as ${format === "csv" ? "CSV" : "Excel"}`}
+                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line px-3 text-[13px] font-medium text-ink transition-colors hover:border-zinc-600 hover:bg-white/5"
+              >
+                <Download className="size-3.5" aria-hidden /> {format === "csv" ? "CSV" : "Excel"}
+              </a>
+            ))}
+          </div>
+        )
+      }
+    >
       <Flash ok={sp.ok} err={sp.err} />
 
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -132,7 +130,8 @@ export default async function IncidentsPage({
           {tab("ignored", "Ignored")}
           {tab("all", "All")}
         </div>
-        <form method="get" className="flex flex-wrap items-center gap-2">
+        {/* Remounted when the filters change, so Reset also clears the controls. */}
+        <form key={incidentQuery({ ...filters, status: "all" })} method="get" className="flex flex-wrap items-center gap-2">
           <input type="hidden" name="status" value={status} />
           <div className="relative w-72 max-w-full">
             <SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" aria-hidden />
@@ -141,7 +140,7 @@ export default async function IncidentsPage({
               type="search"
               defaultValue={q}
               maxLength={100}
-              placeholder="Reason, name, email, @username, Telegram ID, #id"
+              placeholder="Name, email, phone, reason, note, @username, #id"
               aria-label="Search incidents"
               className={`${inlineCls} w-full pl-8`}
             />
@@ -174,6 +173,7 @@ export default async function IncidentsPage({
               { value: "error", label: "Error" },
             ]}
           />
+          <DateFilter from={from} to={to} />
           <Link href={`/spaceship/incidents?status=${status}`} className="h-8 rounded-md border border-line px-3 text-[13px] font-medium leading-[30px] text-ink transition-colors hover:border-zinc-600 hover:bg-white/5">
             Reset
           </Link>
@@ -272,7 +272,7 @@ export default async function IncidentsPage({
               {list.length === 0 && (
                 <tr>
                   <td colSpan={6} className="px-3 py-10 text-center text-muted">
-                    {q ? `No incidents match “${q}”.` : "No incidents here."}
+                    {q ? `No incidents match “${q}”.` : filtered ? "No incidents match these filters." : "No incidents here."}
                   </td>
                 </tr>
               )}
